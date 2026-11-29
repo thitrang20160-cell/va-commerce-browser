@@ -362,6 +362,13 @@
       };
     }
 
+    $('hub-probe-all').textContent=isEn?'Check all health':'全部健康探测';
+    $('hub-probe-all').onclick=async()=>{const b=$('hub-probe-all');b.disabled=true;try{const r=await cmd('hub-probe-all');hubInfo=r.hub;renderHub();setFooter(isEn?'Health checks completed.':'健康探测完成。');}catch(e){setFooter(e.message,'err');}finally{b.disabled=false;}};
+    $('hub-add-title').textContent=isEn?'+ Add external MCP slot (up to 12)':'+ 添加外部 MCP 槽位（最多 12 个）';
+    const templates=$('hub-template');if(!templates.options.length){for(const t of [{id:'',name:'Custom MCP'},...(hubInfo?.templates||[])]){const o=document.createElement('option');o.value=t.id;o.textContent=t.name;templates.append(o);}}
+    templates.onchange=()=>{const t=hubInfo?.templates?.find(t=>t.id===templates.value);if(t){$('hub-custom-name').value=t.name;$('hub-custom-category').value=t.category;$('hub-custom-url').value=t.url;}};
+    $('hub-custom-name').placeholder=isEn?'Service name':'服务名称';$('hub-custom-category').placeholder=isEn?'Category':'分类';$('hub-custom-token').placeholder=isEn?'Token (local only)':'Token（仅存本机）';
+    $('hub-custom-add').textContent=isEn?'Add slot':'添加槽位';$('hub-custom-add').onclick=async()=>{try{const r=await cmd('hub-add',{name:$('hub-custom-name').value,category:$('hub-custom-category').value,url:$('hub-custom-url').value,token:$('hub-custom-token').value,template_id:templates.value});hubInfo=r.hub;$('hub-custom-token').value='';$('hub-add-form').open=false;renderHub();}catch(e){setFooter(e.message,'err');}};
     const services = hubInfo?.services || [];
     list.replaceChildren(...services.map(svc => {
       const card = document.createElement('article');
@@ -373,6 +380,7 @@
       const h3 = document.createElement('h3');
       h3.className = 'hub-card-title';
       h3.textContent = isEn ? svc.name_en : svc.name;
+      let nameInput;if(svc.custom){nameInput=document.createElement('input');nameInput.className='hub-input';nameInput.value=svc.name;nameInput.setAttribute('aria-label',isEn?'Service name':'服务名称');}
       const p = document.createElement('p');
       p.className = 'hub-card-desc';
       p.textContent = isEn ? svc.description_en : svc.description;
@@ -417,7 +425,7 @@
 
       const toolsNote = document.createElement('span');
       toolsNote.className = 'hub-tools-note';
-      toolsNote.textContent = svc.tools?.length ? `${svc.tools.length} tools` : '';
+      const healthLabels=isEn?{healthy:'Healthy',degraded:'Degraded',offline:'Offline',untested:'Untested'}:{healthy:'健康',degraded:'能力不完整',offline:'离线',untested:'未探测'};toolsNote.textContent=`${healthLabels[svc.health]||healthLabels.untested} · ${svc.latency_ms??'–'} ms · ${svc.tools?.length||0} tools`;
 
       const btns = document.createElement('div');
       btns.className = 'card-btns';
@@ -431,7 +439,7 @@
         try {
           const res = await cmd('hub-test', { id: svc.id, url: urlInput.value.trim(), token: tokInput.value.trim() });
           if (res?.hub) hubInfo = res.hub;
-          setFooter(`✓ ${isEn ? svc.name_en : svc.name} 连接成功：发现 ${res.count} 个工具 (${res.latency_ms}ms)`, 'ok');
+          setFooter(res.ok?(isEn?`Connected: ${res.count} tools (${res.latency_ms}ms)`:`连接成功：${res.count} 个工具 (${res.latency_ms}ms)`):(isEn?'Offline. Check the URL and authorization.':'连接离线，请检查地址及授权。'),res.ok?'ok':'err');
           render();
         } catch (err) {
           setFooter(err?.message || String(err), 'err');
@@ -448,6 +456,7 @@
         try {
           hubInfo = await cmd('hub-save', {
             id: svc.id,
+            ...(nameInput?{name:nameInput.value}:{}),
             url: urlInput.value.trim(),
             token: tokInput.value.trim(),
             enabled: cb.checked,
@@ -459,9 +468,13 @@
         }
       };
 
+      if(svc.custom){const rm=document.createElement('button');rm.className='btn-outline-sm';rm.textContent=isEn?'Delete slot':'删除槽位';rm.onclick=async()=>{try{hubInfo=await cmd('hub-remove',{id:svc.id});renderHub();}catch(e){setFooter(e.message,'err');}};btns.append(rm);}
       btns.append(testBtn, saveBtn);
       foot.append(toggleLbl, toolsNote, btns);
+      card.dataset.serviceId=svc.id;if(nameInput)card.append(nameInput);
       card.append(head, formRow, foot);
+      const drawer=document.createElement('details');drawer.className='tool-signatures';const summary=document.createElement('summary');summary.textContent=isEn?'Tool signatures':'工具签名预览';drawer.append(summary);
+      for(const tool of svc.tool_schemas||[]){const row=document.createElement('p');row.textContent=tool.name+' ('+tool.required_params.join(', ')+') — '+tool.description;drawer.append(row);}card.append(drawer);
       return card;
     }));
   }
@@ -485,7 +498,9 @@
       $('btn-deps-open-dir').onclick = () => cmd('dep-open-dir');
     }
 
-    const items = depsInfo?.items || [];
+    $('dep-export-diagnostics').textContent=isEn?'Export diagnostics (redacted)':'导出环境诊断包（脱敏）';
+    $('dep-export-diagnostics').onclick=async()=>{try{const r=await cmd('dep-diagnostics');setFooter((isEn?'Saved: ':'已保存：')+r.path,'ok');}catch(e){setFooter(e.message,'err');}};
+    const items = [...(depsInfo?.items || []),...(depsInfo?.optional_items||[])];
     list.replaceChildren(...items.map(dep => {
       const prog = depLiveProgress[dep.id] || dep.progress;
       const isInstalling = Boolean(dep.installing || prog?.status === 'installing' || prog?.status === 'verifying');
@@ -611,7 +626,7 @@
           await refresh();
         };
         btns.appendChild(cancelBtn);
-      } else if (!dep.installed) {
+      } else if (!dep.installed && dep.kind!=='external') {
         if (confirmingDepId !== dep.id) {
           const instBtn = document.createElement('button');
           instBtn.type = 'button';
@@ -631,7 +646,7 @@
           const rmBtn = document.createElement('button');
           rmBtn.type = 'button';
           rmBtn.className = 'btn-outline-sm';
-          rmBtn.textContent = isEn ? 'Clean Uninstall' : '卸载清理';
+          rmBtn.textContent = dep.custom_bound?(isEn?'Unbind only':'仅解除绑定'):(isEn?'Clean Uninstall':'卸载清理');
           rmBtn.onclick = async () => {
             await cmd('dep-uninstall', { id: dep.id });
             setFooter(isEn ? `Removed isolated ${dep.name_en}.` : `✓ 已清理隔离目录：${dep.name}`, 'ok');
@@ -640,6 +655,9 @@
           btns.appendChild(rmBtn);
         }
       }
+      if(dep.kind!=='http_file'&&!isInstalling){const bind=document.createElement('button');bind.className='btn-outline-sm';bind.textContent=isEn?'Bind existing executable':'绑定已有可执行文件';bind.onclick=async()=>{try{await cmd('dep-bind',{id:dep.id});await refresh();}catch(e){setFooter(e.message,'err');}};btns.append(bind);
+        if(dep.custom_bound&&!dep.installed){const unbind=document.createElement('button');unbind.className='btn-outline-sm';unbind.textContent=isEn?'Unbind':'解除绑定';unbind.onclick=async()=>{await cmd('dep-unbind',{id:dep.id});await refresh();};btns.append(unbind);}}
+      card.dataset.dependencyId=dep.id;
       foot.append(note, btns);
       card.appendChild(foot);
       return card;

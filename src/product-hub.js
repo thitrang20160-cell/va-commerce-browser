@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -44,7 +44,7 @@ export const HUB_SERVICES = [
   },
 ];
 
-function validateMcpUrl(raw) {
+export function validateMcpUrl(raw) {
   const value = String(raw || '').trim();
   if (!value) return '';
   const u = new URL(value);
@@ -52,6 +52,7 @@ function validateMcpUrl(raw) {
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLoopback)) {
     throw new Error('MCP 地址仅允许 HTTPS，或本机 http://127.0.0.1 / localhost。');
   }
+  if (u.username || u.password || u.search || u.hash) throw new Error('MCP_URL_CREDENTIALS: use the separate token field; query/fragment URLs are not supported');
   return u.href;
 }
 
@@ -72,6 +73,16 @@ export function build1688AgentPrompt(item = {}) {
   ].filter(Boolean).join('\n');
 }
 
+export const HUB_TEMPLATES = [
+  {id:'tripo_3d',name:'Tripo 3D MCP',category:'3d',description:'Connect your Tripo-compatible MCP gateway',url:''},
+  {id:'freecad_mcp',name:'FreeCAD MCP',category:'cad',description:'Connect your local FreeCAD MCP gateway',url:''},
+  {id:'custom_erp',name:'ERP MCP',category:'erp',description:'Connect your enterprise MCP gateway',url:''},
+];
+const customId = id => /^custom-[a-f0-9-]{36}$/.test(id);
+const bounded = (v,n=200) => String(v||'').slice(0,n);
+const redact=(value,secret)=>secret?String(value).split(secret).join('[redacted]'):String(value);
+const redactSignatures=(tools,secret)=>signatures((tools||[]).map(t=>({...t,name:redact(t.name,secret),description:redact(t.description||'',secret),required_params:(t.required_params||t.inputSchema?.required||[]).map(p=>redact(p,secret))})));
+const signatures = tools => (tools||[]).slice(0,60).map(t=>({name:bounded(t.name,100),description:bounded(t.description,500),required_params:(t.required_params||t.inputSchema?.required||[]).filter(x=>typeof x==='string').slice(0,30).map(x=>bounded(x,80))}));
 export class ProductHubStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
@@ -99,9 +110,15 @@ export class ProductHubStore {
     const base = this.defaultConfigs();
     try {
       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      for (const [id,cfg] of Object.entries(saved||{})) {
+        if (customId(id) && cfg?.custom === true && Object.keys(base).length < 16) {
+          try { base[id] = {...cfg,id,url:validateMcpUrl(cfg.url),name:bounded(cfg.name),custom:true}; } catch {}
+        }
+      }
       for (const svc of HUB_SERVICES) {
         if (saved?.[svc.id] && typeof saved[svc.id] === 'object') {
           base[svc.id] = { ...base[svc.id], ...saved[svc.id], id: svc.id };
+          try {base[svc.id].url=validateMcpUrl(base[svc.id].url);} catch {base[svc.id].url='';base[svc.id].enabled=false;}
         }
       }
     } catch {}
@@ -115,12 +132,29 @@ export class ProductHubStore {
     fs.renameSync(tmp, this.file);
   }
 
+  addCustomService({name,category='',url,token='',template_id=''}={}) {
+    if(Object.values(this.configs).filter(c=>c.custom).length>=12)throw Error('HUB_LIMIT_12');
+    const template=HUB_TEMPLATES.find(t=>t.id===template_id);
+    const title=bounded(name||template?.name).trim();if(!title)throw Error('HUB_NAME_REQUIRED');
+    const endpoint=validateMcpUrl(url);if(!endpoint)throw Error('HUB_URL_REQUIRED');
+    const id='custom-'+randomUUID();this.configs[id]={id,custom:true,name:title,category:bounded(category||template?.category,60),url:endpoint,token:bounded(token,8192).trim(),template_id:template?.id||'',enabled:true,health:'untested',tools:[]};this.save();return {id};
+  }
+  removeCustomService(id) { if(!customId(id)||!this.configs[id]?.custom)throw Error('HUB_BUILTIN_PROTECTED');delete this.configs[id];this.save();return {removed:true}; }
+  async probe(id,probe=testHubMcp) {
+    const cfg=this.getRaw(id);if(!cfg)throw Error('HUB_UNKNOWN');const identity=JSON.stringify([cfg.url,cfg.token,cfg.enabled]);
+    const result=await probe({...cfg});
+    if(this.getRaw(id)&&JSON.stringify([cfg.url,cfg.token,cfg.enabled])===identity)this.update(id,{...result,last_checked_at:new Date().toISOString(),last_status:result.ok?'ok':'offline'});
+    return result;
+  }
+  async probeAll(probe=testHubMcp) {
+    const results=[];for(const cfg of Object.values(this.configs))if(cfg.enabled&&cfg.url)results.push({id:cfg.id,...await this.probe(cfg.id,probe)});return results;
+  }
   getRaw(id) {
-    return this.configs[id] || null;
+    return Object.hasOwn(this.configs,id) ? this.configs[id] : null;
   }
 
   isConfigured(id) {
-    const cfg = this.configs[id];
+    const cfg = this.getRaw(id);
     return Boolean(cfg && cfg.enabled && cfg.url);
   }
 
@@ -129,7 +163,8 @@ export class ProductHubStore {
     return {
       portal_connected: Boolean(portalConnected),
       portal_tenant: portalTenant || '',
-      services: HUB_SERVICES.map(meta => {
+      templates: HUB_TEMPLATES,
+      services: [...HUB_SERVICES,...Object.values(this.configs).filter(c=>c.custom).map(c=>({id:c.id,name:c.name,nameEn:c.name,description:c.category,descriptionEn:c.category,defaultUrl:''}))].map(meta => {
         const cfg = this.configs[meta.id] || {};
         return {
           id: meta.id,
@@ -141,7 +176,11 @@ export class ProductHubStore {
           enabled: Boolean(cfg.enabled),
           url: cfg.url || meta.defaultUrl,
           has_token: Boolean(cfg.token),
-          token_hint: cfg.token ? `${cfg.token.slice(0, 6)}…${cfg.token.slice(-4)}` : '',
+          token_hint: cfg.token ? '••••••••' : '',
+          custom: cfg.custom === true, category: cfg.category || '',
+          health: ['healthy','degraded','offline'].includes(cfg.health) ? cfg.health : 'untested',
+          latency_ms: Number.isFinite(cfg.latency_ms)?cfg.latency_ms:null,
+          tool_schemas: redactSignatures(cfg.tool_schemas,cfg.token),
           portal_fallback: Boolean(meta.portalFallback && portalConnected),
           builtin_fallback: Boolean(meta.builtinFallback),
           ready: Boolean((cfg.enabled && cfg.url) || (meta.portalFallback && portalConnected) || meta.builtinFallback),
@@ -150,16 +189,21 @@ export class ProductHubStore {
             : (meta.portalFallback && portalConnected ? 'portal' : (meta.builtinFallback ? 'builtin' : 'unconfigured')),
           last_checked_at: cfg.last_checked_at || null,
           last_status: cfg.last_status || null,
-          tools: Array.isArray(cfg.tools) ? cfg.tools.slice(0, 40) : [],
+          tools: Array.isArray(cfg.tools) ? cfg.tools.slice(0, 40).map(t=>redact(t,cfg.token)) : [],
         };
       }),
     };
   }
 
   update(id, patch = {}) {
-    if (!this.configs[id]) throw new Error('Unknown hub service: ' + id);
+    if (!this.getRaw(id)) throw new Error('Unknown hub service: ' + id);
     const cur = this.configs[id];
+    if ((patch.url !== undefined && validateMcpUrl(patch.url) !== cur.url) || (patch.token && patch.token.trim()!==cur.token) || patch.clear_token) { cur.health='untested';cur.tools=[];cur.tool_schemas=[];cur.last_checked_at=null; }
     if (patch.url !== undefined) cur.url = validateMcpUrl(patch.url);
+    if (cur.custom) { if(patch.name!==undefined)cur.name=bounded(patch.name);if(patch.category!==undefined)cur.category=bounded(patch.category,60); }
+    if (['healthy','degraded','offline','untested'].includes(patch.health))cur.health=patch.health;
+    if (patch.latency_ms!==undefined)cur.latency_ms=Number.isFinite(patch.latency_ms)?Math.max(0,patch.latency_ms):null;
+    if (Array.isArray(patch.tool_schemas))cur.tool_schemas=redactSignatures(patch.tool_schemas,patch.token||cur.token);
     if (typeof patch.enabled === 'boolean') cur.enabled = patch.enabled;
     if (typeof patch.token === 'string') {
       const trimmed = patch.token.trim();
@@ -180,8 +224,8 @@ async function withMcpClient(cfg, fn, { timeoutMs = 45000 } = {}) {
   if (!url) throw new Error('尚未配置该产品的 MCP 服务地址。');
   const headers = {};
   if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
-  const client = new Client({ name: 'va-commerce-browser-hub', version: '0.12.0' }, { capabilities: {} });
-  const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } });
+  const client = new Client({ name: 'va-commerce-browser-hub', version: '0.14.0' }, { capabilities: {} });
+  const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers, redirect: 'error' } });
   const timer = setTimeout(() => { void client.close().catch(() => {}); }, timeoutMs);
   try {
     await client.connect(transport);
@@ -193,10 +237,12 @@ async function withMcpClient(cfg, fn, { timeoutMs = 45000 } = {}) {
 }
 
 export async function testHubMcp(cfg) {
-  const t0 = Date.now();
-  const listed = await withMcpClient(cfg, c => c.listTools(), { timeoutMs: 15000 });
-  const tools = (listed?.tools || []).map(t => t.name);
-  return { ok: true, count: tools.length, tools, latency_ms: Date.now() - t0 };
+  const t0=Date.now();
+  try {
+    const listed=await withMcpClient(cfg,c=>c.listTools(),{timeoutMs:15000});
+    const tool_schemas=redactSignatures(listed?.tools,cfg.token);
+    return {ok:true,count:tool_schemas.length,tools:tool_schemas.map(t=>t.name),tool_schemas,health:tool_schemas.length?'healthy':'degraded',latency_ms:Date.now()-t0};
+  } catch { return {ok:false,count:0,tools:[],tool_schemas:[],health:'offline',latency_ms:Date.now()-t0,error:'MCP_PROBE_FAILED'}; }
 }
 
 // Design-only image upload via the existing SafeSellAI website MCP bridge.

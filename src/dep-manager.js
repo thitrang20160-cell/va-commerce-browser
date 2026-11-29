@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { downloadFile } from './runtime-download.js';
+import { exportDiagnostics } from './diagnostics.js';
 
 export const DEP_SPECS = Object.freeze([
   {
@@ -73,11 +76,14 @@ export const DEP_SPECS = Object.freeze([
   },
 ]);
 
+export const FREECAD_SPEC = {id:'freecad',name:'FreeCAD（仅绑定已有路径）',name_en:'FreeCAD (bind existing binary)',purpose:'只读探测或绑定已有 FreeCADCmd，不自动安装。',purpose_en:'Read-only detection or binding of an existing FreeCADCmd. No installation.',kind:'external',binary:'FreeCADCmd',size_hint:'0 MB',used_by:['CAD MCP'],used_by_en:['CAD MCP']};
+const REQUIRED_BYTES={cadquery:180,whisper_model:60,ffmpeg:95,sourcing_1688_cli:20};
+const failure=(code)=>Object.assign(new Error(code),{code});
 const MIRROR_PYPI = 'https://pypi.tuna.tsinghua.edu.cn/simple';
 const isWin = process.platform === 'win32';
 
 export function getSpecById(id) {
-  return DEP_SPECS.find(s => s.id === id) || null;
+  return DEP_SPECS.find(s => s.id === id) || (id==='freecad'?FREECAD_SPEC:null);
 }
 
 export function venvPythonPath(dataDir, venvName) {
@@ -163,6 +169,7 @@ function findWinGetFfmpeg() {
 
 export function resolveFfmpegBinary(dataDir) {
   if (dataDir) {
+    try { const b=JSON.parse(fs.readFileSync(path.join(dataDir,'runtimes','manifest.json'),'utf8')).bindings?.ffmpeg;if(b?.path && fs.existsSync(b.path) && createHash('sha256').update(fs.readFileSync(b.path)).digest('hex')===b.sha256)return b.path; }catch{}
     const localBin = path.join(dataDir, 'runtimes', 'ffmpeg', 'bin', isWin ? 'ffmpeg.exe' : 'ffmpeg');
     if (fs.existsSync(localBin)) return localBin;
   }
@@ -209,8 +216,12 @@ export class DependencyManager {
     this.runtimesDir = path.join(dataDir, 'runtimes');
     this.manifestPath = path.join(this.runtimesDir, 'manifest.json');
     this.activeJobs = new Map(); // id -> { cancel: fn, state }
+    this.statfs = opts.statfs || fs.statfsSync;
+    this.probeBinary = opts.probeBinary || execCapture;
+    this.downloadOptions = opts.downloadOptions || {};
     this.customRunner = opts.customRunner || null; // test injection hook
     this.manifest = this._loadManifest();
+    this.manifest.bindings ||= {};this.manifest.consents ||= {};this.manifest.installed ||= {};
   }
 
   _loadManifest() {
@@ -225,7 +236,7 @@ export class DependencyManager {
 
   _saveManifest() {
     fs.mkdirSync(this.runtimesDir, { recursive: true });
-    fs.writeFileSync(this.manifestPath, JSON.stringify(this.manifest, null, 2), 'utf8');
+    fs.writeFileSync(this.manifestPath+'.tmp',JSON.stringify(this.manifest,null,2),{mode:0o600});fs.renameSync(this.manifestPath+'.tmp',this.manifestPath);
   }
 
   installTargetPath(spec) {
@@ -263,6 +274,12 @@ export class DependencyManager {
       binary_path: '',
     };
 
+    const binding=this.manifest.bindings[id];
+    if(binding) {
+      try {const hash=createHash('sha256').update(fs.readFileSync(binding.path)).digest('hex');if(hash!==binding.sha256)throw failure('BINDING_CHANGED');const r=await this._probe(spec,binding.path);return {...base,custom_bound:true,installed:true,source:'custom_path',binary_path:binding.path,version:r,removable:true};}
+      catch {return {...base,custom_bound:true,source:'custom_path_invalid',error:'BINDING_INVALID',removable:true};}
+    }
+    if(spec.id==='freecad') { const r=await this.probeBinary(spec.binary,['--version'],{timeoutMs:5000});return {...base,installed:r.ok,source:r.ok?'system_path':'missing',binary_path:r.ok?spec.binary:'',version:r.ok?'FreeCAD':''}; }
     if (spec.kind === 'python_venv') {
       const venvPy = venvPythonPath(this.dataDir, spec.venv_name);
       if (fs.existsSync(venvPy)) {
@@ -343,10 +360,39 @@ export class DependencyManager {
     }
     return {
       runtimes_dir: this.runtimesDir,
-      items,
+      items, optional_items:[await this.check('freecad')],
     };
   }
 
+  preflight(id) {
+    let target=id==='ffmpeg'&&isWin?(process.env.LOCALAPPDATA||os.homedir()):this.dataDir;while(!fs.existsSync(target))target=path.dirname(target);
+    let stats;try{stats=this.statfs(target);}catch{throw failure('DISK_CHECK_FAILED');}
+    const available=BigInt(stats.bavail)*BigInt(stats.bsize),required=BigInt(REQUIRED_BYTES[id]||0)*1024n*1024n*2n;
+    if(available<required)throw Object.assign(failure('DISK_SPACE_LOW'),{required_bytes:Number(required),available_bytes:Number(available)});
+    return {required_bytes:Number(required),available_bytes:Number(available)};
+  }
+  async _probe(spec,binary) {
+    const args=spec.kind==='python_venv'?['-c',spec.import_check]:spec.id==='ffmpeg'?['-version']:['--version'];
+    const r=await this.probeBinary(binary,args,{timeoutMs:12000});
+    const output=String(r.stdout||'');if(!r.ok||!output.trim()||(spec.id==='ffmpeg'&&!/ffmpeg version/i.test(output))||(spec.id==='freecad'&&!/FreeCAD|\d+\.\d+/i.test(output)))throw failure('BINDING_PROBE_FAILED');
+    return output.trim().split(/\r?\n/).pop().slice(0,160);
+  }
+  async bindCustomPath(id,binaryPath) {
+    const spec=getSpecById(id);if(!spec||spec.kind==='http_file')throw failure('BINDING_UNSUPPORTED');
+    if(this.activeJobs.has(id))throw failure('INSTALL_BUSY');
+    if(typeof binaryPath!=='string'||!path.isAbsolute(binaryPath)||/[\r\n\0]/.test(binaryPath))throw failure('BINDING_PATH_INVALID');
+    const real=fs.realpathSync(binaryPath);if(!fs.statSync(real).isFile())throw failure('BINDING_PATH_INVALID');
+    if(isWin&&!/\.exe$/i.test(real))throw failure('BINDING_PATH_INVALID');
+    const version=await this._probe(spec,real);const sha256=createHash('sha256').update(fs.readFileSync(real)).digest('hex');
+    this.manifest.bindings[id]={path:real,version,sha256,bound_at:new Date().toISOString()};this._saveManifest();return this.check(id);
+  }
+  async unbindCustomPath(id) {if(!getSpecById(id))throw failure('BINDING_UNSUPPORTED');delete this.manifest.bindings[id];this._saveManifest();return this.check(id);}
+  async exportDiagnostics(opts={}) {return exportDiagnostics(this.dataDir,{...opts,dependencies:await this.listAll()});}
+  _assertManaged(target) {
+    const root=fs.realpathSync(this.dataDir);let current=path.resolve(target);
+    while(!fs.existsSync(current))current=path.dirname(current);
+    const rel=path.relative(root,fs.realpathSync(current));if(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))throw failure('RUNTIME_PATH_ESCAPE');
+  }
   async resolvePythonFor(id) {
     const status = await this.check(id);
     if (!status.installed || !status.binary_path) return null;
@@ -366,6 +412,8 @@ export class DependencyManager {
     if (!spec) throw new Error(`未知依赖项: ${id}`);
     if (this.activeJobs.has(id)) throw new Error('该依赖正在安装中，请先取消后再卸载。');
 
+    if(this.manifest.bindings[id])return this.unbindCustomPath(id);
+    this._assertManaged(spec.kind==='http_file'?path.join(this.dataDir,...spec.target_rel):path.join(this.runtimesDir,spec.venv_name||spec.binary));
     if (spec.kind === 'python_venv') {
       const dir = path.join(this.runtimesDir, spec.venv_name);
       if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
@@ -395,6 +443,8 @@ export class DependencyManager {
       throw new Error(`${spec.name} 正在安装中，请稍候。`);
     }
 
+    if(spec.kind==='external')throw failure('MANUAL_BIND_ONLY');
+    this._assertManaged(this.runtimesDir);this.preflight(id);
     // Record explicit user consent timestamp
     this.manifest.consents[id] = {
       approved: true,
@@ -555,64 +605,8 @@ export class DependencyManager {
   }
 
   async _installHttpFile(spec, job, report) {
-    const dest = path.join(this.dataDir, ...spec.target_rel);
-    const part = dest + '.part';
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-
-    let lastErr = null;
-    for (let i = 0; i < spec.urls.length; i++) {
-      if (job.cancelled) return;
-      const url = spec.urls[i];
-      report(10 + i * 5, `正在下载模型文件（源 ${i + 1}/${spec.urls.length}）…`, url);
-      try {
-        const res = await fetch(url, { signal: job.abortController.signal, redirect: 'follow' });
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-        const total = Number(res.headers.get('content-length') || 0);
-        const ws = fs.createWriteStream(part);
-        const reader = res.body.getReader();
-        let received = 0;
-        let lastReportAt = 0;
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (job.cancelled) {
-              ws.destroy();
-              throw new Error('CANCELLED');
-            }
-            ws.write(Buffer.from(value));
-            received += value.byteLength;
-            const now = Date.now();
-            if (now - lastReportAt > 250) {
-              lastReportAt = now;
-              const pct = total > 0 ? Math.min(90, Math.round(15 + (received / total) * 75)) : 50;
-              const mb = (received / (1024 * 1024)).toFixed(1);
-              const totalMb = total > 0 ? ` / ${(total / (1024 * 1024)).toFixed(1)} MB` : ' MB';
-              report(pct, `正在下载 ${path.basename(dest)}：${mb}${totalMb}`, url);
-            }
-          }
-          await new Promise((resolve, reject) => {
-            ws.end(err => (err ? reject(err) : resolve()));
-          });
-        } catch (streamErr) {
-          try { ws.destroy(); } catch {}
-          try { fs.rmSync(part, { force: true }); } catch {}
-          throw streamErr;
-        }
-        const st = fs.statSync(part);
-        if (st.size < (spec.min_bytes || 1024)) {
-          fs.rmSync(part, { force: true });
-          throw new Error(`下载文件不完整（仅 ${st.size} bytes）`);
-        }
-        fs.renameSync(part, dest);
-        return;
-      } catch (err) {
-        lastErr = err;
-        try { fs.rmSync(part, { force: true }); } catch {}
-        if (job.cancelled) return;
-      }
-    }
-    throw new Error(`下载 ${spec.name} 失败: ${lastErr?.message || '网络不可达'}`);
+    const dest=path.join(this.dataDir,...spec.target_rel);this._assertManaged(dest);
+    return downloadFile({...spec,...this.downloadOptions},dest,{signal:job.abortController.signal,onProgress:(received,total)=>report(total?Math.min(90,15+Math.round(received/total*75)):50,'Downloading / 下载 '+path.basename(dest))});
   }
 
   async _installSystemTool(spec, job, report) {

@@ -203,3 +203,8 @@ Run selected boutique steps, or screen a distribution batch into a human-confirm
 ### v0.13.0 Boutique project review
 
 Read MOQ, CNY price tiers, packed weight/dimensions and supplier evidence from the current sourcing detail page; challenges pause for manual completion. Editable review-driven CAD deltas feed model inputs and RFQ/briefs. A separate project board provides stage review, search, archive and offline HTML/A4 PDF reports with a price/ACOS sensitivity grid. FBA fees are transparent planning estimates with manual overrides. No additional standard MCP tools, real paid scans or listing writes are required. See [Milestone 3 acceptance](docs/MILESTONE_3_ACCEPTANCE.md).
+
+
+### v0.14.0 — Guided setup and local runtime safety
+
+A three-step, skippable first-run guide, removable fictional sample, disk preflight, resumable downloads with optional SHA-256, verified executable bindings and redacted diagnostics. The Product Hub supports up to 12 custom Streamable HTTP slots, templates, health checks and tool signatures. Tokens stay on this machine; standard MCP remains exactly 29 tools. No dependencies are installed without explicit approval. Use `--no-onboarding` or `VA_SKIP_ONBOARDING=1` for automation.

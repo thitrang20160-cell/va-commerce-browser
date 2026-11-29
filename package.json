@@ -1,7 +1,7 @@
 {
   "name": "va-commerce-browser",
   "productName": "VA Commerce Browser",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "author": "VaMoon Contributors",
   "homepage": "https://github.com/thitrang20160-cell/va-commerce-browser",
   "repository": {
@@ -19,8 +19,9 @@
     "start": "node scripts/start.js",
     "start:cad-mcp": "node scripts/cad-draft-mcp.mjs",
     "setup:mcp": "node scripts/setup-mcp.mjs",
-    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js tests/sop-autopilot.js tests/sop-autopilot-providers.js tests/sop-autopilot-mcp.js tests/milestone-3.js tests/report-exporter.js",
+    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js tests/sop-autopilot.js tests/sop-autopilot-providers.js tests/sop-autopilot-mcp.js tests/milestone-3.js tests/report-exporter.js tests/milestone-4.js",
     "test:desktop": "node --test tests/desktop-smoke.js",
+    "test:milestone4": "node tests/milestone-4-electron.cjs --mode oss",
     "test:milestone3": "node tests/milestone-3-electron.cjs --mode oss",
     "test:milestone2": "node tests/milestone-2-electron.cjs --mode oss",
     "test:milestone1": "node tests/milestone-1-electron.cjs --mode oss",

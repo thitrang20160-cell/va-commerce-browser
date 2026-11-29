@@ -92,7 +92,7 @@ if(process.versions.electron){const {app}=require('electron');child().then(()=>a
 else (async()=>{
  const {startSopFixture}=await import('./fixtures/sop-autopilot-server.js');const fixture=await startSopFixture();fixture.state.delay=500;
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'va-m2-desktop-')),evidence=arg('--evidence')||path.join(root,'evidence','milestone-2-20261129');fs.mkdirSync(evidence,{recursive:true});
- const mode=arg('--mode')||'internal';const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+ const mode=arg('--mode')||'internal';const env={...process.env,VA_SKIP_ONBOARDING:"1"};delete env.ELECTRON_RUN_AS_NODE;
  try{for(const phase of ['first','restart','pool']){
  if(phase==='pool') {
   const {SopAutopilot}=await import('../src/sop-autopilot.js');const {createSafeSellSopProvider}=await import('../src/product-hub.js');const provider=createSafeSellSopProvider({url:fixture.url,token:'isolated-test'});

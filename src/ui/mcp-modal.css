@@ -664,3 +664,5 @@ html[data-theme="light"] .icon-cline { background: #f3eefe; color: #6330c2; bord
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.m4-toolbar{display:flex;gap:8px;margin:12px 0}.m4-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.m4-fields input,.m4-fields select{min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--input-bg,var(--surface));color:var(--ink);padding:9px;font:inherit}.tool-signatures{font-size:12px;color:var(--ink-2);margin-top:10px;overflow-wrap:anywhere}.hub-card,.hub-input,.hub-card-foot>*{min-width:0}.hub-tools-note{overflow-wrap:anywhere}.hub-card-foot{flex-wrap:wrap}.hub-card-foot .card-actions{flex-wrap:wrap}.hub-card>input{width:100%;margin-bottom:8px}@media(max-width:650px){.m4-fields{grid-template-columns:1fr}.hub-form-row{grid-template-columns:1fr}}

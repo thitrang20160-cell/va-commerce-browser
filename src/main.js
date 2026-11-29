@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, nativeImage, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeImage, session, shell, dialog } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -15,6 +15,7 @@ import { inspectMcpConnector, installMcpClient, uninstallMcpClient } from './mcp
 import { build1688SearchUrl, enrichDistributionItems, runBoutiqueTeardown } from './sop-engine.js';
 import { build1688AgentPrompt, run1688McpSearch, runCadDraftMcp, runSafeSellMcpAudit, runSellerLensMcpAnalyze, testHubMcp } from './product-hub.js';
 import { applyCadQueryCompileResult, generateModelDraft, inferDraftSpec } from './cad-draft-engine.js';
+import { OnboardingStore } from './onboarding.js';
 import { DependencyManager } from './dep-manager.js';
 import { SopAutopilot } from './sop-autopilot.js';
 import { createSopAutopilotAdapter } from './sop-autopilot-adapter.js';
@@ -45,6 +46,7 @@ function argument(name) {
 
 const mode = resolveMode(argument('--mode'));
 const dataDir = resolveDataDir({ explicitDir: argument('--data-dir'), mode });
+const onboarding=new OnboardingStore(dataDir,packageInfo.version);
 fs.mkdirSync(dataDir, { recursive: true });
 app.setPath('userData', dataDir);
 if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
@@ -60,6 +62,8 @@ let service;
 let relay;
 let cadReview;
 let boutiqueBoard;
+let onboardingWindow;
+let hubProbeTimer;
 const depManager = new DependencyManager(dataDir);
 const runtimePath = path.join(dataDir, 'runtime.json');
 
@@ -108,7 +112,7 @@ function openMcpModal(initialTab = null) {
   const y = Math.round(parentBounds.y + (parentBounds.height - modalHeight) / 2);
 
   mcpModal = new BrowserWindow({
-    parent: window,
+    parent: onboardingWindow && !onboardingWindow.isDestroyed() ? onboardingWindow : window,
     modal: true,
     icon: windowIcon,
     width: modalWidth,
@@ -138,6 +142,13 @@ function openMcpModal(initialTab = null) {
   return { open: true };
 }
 
+function openOnboarding() {
+  if(onboardingWindow&&!onboardingWindow.isDestroyed()){onboardingWindow.show();onboardingWindow.focus();return {open:true};}
+  onboardingWindow=new BrowserWindow({parent:window,width:740,height:690,minWidth:540,minHeight:570,show:false,autoHideMenuBar:true,backgroundColor:engine.theme==='light'?'#f7f6f3':'#252523',webPreferences:{preload:path.join(here,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  onboardingWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));onboardingWindow.webContents.on('will-navigate',e=>e.preventDefault());
+  onboardingWindow.once('ready-to-show',()=>onboardingWindow?.show());onboardingWindow.on('closed',()=>{onboardingWindow=null;});
+  void onboardingWindow.loadFile(path.join(here,'ui','onboarding-modal.html'));return {open:true};
+}
 function buildDiscoveryModalPayload() {
   const sopSnap = engine?.sop?.snapshot() ?? null;
   const rules = sopSnap?.distribution || {};
@@ -296,6 +307,7 @@ app.whenReady().then(async () => {
   engine = new BrowserEngine(window, dataDir, state => {
     if (!window.isDestroyed()) window.webContents.send('browser-state', state);
     if(boutiqueBoard&&!boutiqueBoard.isDestroyed())boutiqueBoard.webContents.send('browser-state',boardState());
+    if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.webContents.send('browser-state',{locale:engine.locale,theme:engine.theme});
   }, { mode, locale, theme, plugins, sellerStar: extensionContext.sellerStar ?? null });
 
   window.on('resize', () => engine.layout());
@@ -313,6 +325,7 @@ app.whenReady().then(async () => {
     'mcp-connector-copy',
     'mcp-connector-open-demo',
     'mcp-connector-close',
+    'hub-add','hub-remove','hub-probe-all','dep-bind','dep-unbind','dep-diagnostics',
     'hub-status',
     'hub-save',
     'hub-test',
@@ -342,6 +355,7 @@ app.whenReady().then(async () => {
     'sop-batch-ip-check',
     'sop-ip-check',
   ]);
+  const ONBOARDING_COMMANDS=new Set(['onboarding-data','onboarding-mode','onboarding-sample','onboarding-remove-sample','onboarding-finish','onboarding-environment','onboarding-open-mcp']);
   const BOARD_COMMANDS=new Set(['boutique-board-data','boutique-board-update','boutique-board-select','boutique-board-close','sop-boutique-export-html','sop-boutique-export-pdf']);
 
   ipcMain.handle('browser-ui', async (event, command, payload = {}) => {
@@ -351,7 +365,8 @@ app.whenReady().then(async () => {
     const isDiscoveryModalSender = Boolean(discoveryModal && !discoveryModal.isDestroyed() &&
       event.sender === discoveryModal.webContents && event.senderFrame === discoveryModal.webContents.mainFrame);
     const isBoardSender=Boolean(boutiqueBoard&&!boutiqueBoard.isDestroyed()&&event.sender===boutiqueBoard.webContents&&event.senderFrame===boutiqueBoard.webContents.mainFrame);
-    if (!isMainSender && !(isModalSender && MODAL_ALLOWED_COMMANDS.has(command)) &&
+    const isOnboardingSender=Boolean(onboardingWindow&&!onboardingWindow.isDestroyed()&&event.sender===onboardingWindow.webContents&&event.senderFrame===onboardingWindow.webContents.mainFrame);
+    if (!isMainSender && !(isOnboardingSender&&ONBOARDING_COMMANDS.has(command)) && !(isModalSender && MODAL_ALLOWED_COMMANDS.has(command)) &&
         !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command)) && !(isBoardSender&&BOARD_COMMANDS.has(command))) {
       throw new Error('Invalid UI sender');
     }
@@ -360,6 +375,30 @@ app.whenReady().then(async () => {
   });
 
   async function executeUi(command, payload = {}) {
+    const sample=engine.sop.state.boutique.items.find(i=>i.asin===(payload.asin||payload.item?.asin))?.is_sample;
+    if(sample&&['sop-autopilot-start','sop-ip-check','sop-boutique-analyze','sop-boutique-teardown','sop-cad-ip-recheck','sop-boutique-find-1688','sop-boutique-search-1688','sop-boutique-sellerlens','sop-sellerlens-analyze','sop-1688-handoff','sop-boutique-source-1688','sop-open-sellerstar'].includes(command))throw Error('SAMPLE_DEMO_ONLY');
+    if(command==='onboarding-open')return openOnboarding();
+    if(command==='onboarding-data')return {locale:engine.locale,theme:engine.theme,mode:engine.sop.state.mode,state:onboarding.state};
+    if(command==='onboarding-mode'){if(!['boutique','distribution'].includes(payload.mode))throw Error('INVALID_MODE');engine.sop.setMode(payload.mode);engine.emit();return {mode:payload.mode};}
+    if(command==='onboarding-environment') {
+      const [deps,portal]=await Promise.all([depManager.listAll(),mode==='internal'&&engine.sellerStar?engine.sellerStar.status().catch(()=>({status:'login_required'})):null]);
+      return {dependencies:deps.items.map(d=>({id:d.id,name:d.name,name_en:d.name_en,installed:d.installed})),configured_clients:buildConnectorInfo().clients.filter(c=>c.configured).length,...(mode==='internal'?{portal_status:portal?.status==='connected'?'connected':'login_required'}:{})};
+    }
+    if(command==='onboarding-open-mcp')return openMcpModal(payload.tab==='deps'?'deps':null);
+    if(command==='onboarding-sample'){const sop=onboarding.loadSample(engine.sop);engine.emit();window.webContents.send('browser-state',{...engine.state(),_focus_view:'boutique'});return {sop};}
+    if(command==='onboarding-remove-sample'){const sop=onboarding.removeSamples(engine.sop);engine.emit();return {sop};}
+    if(command==='onboarding-finish'){const state=onboarding.update(payload.skipped===true?{skipped:true}:{completed:true,skipped:false});const target=onboardingWindow;setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);return state;}
+    if(command==='hub-add'){const result=engine.productHub.addCustomService(payload);engine.emit();return {...result,hub:engine.productHub.snapshot()};}
+    if(command==='hub-remove'){engine.productHub.removeCustomService(payload.id);engine.emit();return engine.productHub.snapshot();}
+    if(command==='hub-probe-all'){const results=await engine.productHub.probeAll();engine.emit();return {results,hub:engine.productHub.snapshot()};}
+    if(command==='dep-bind') {
+      let binaryPath=payload.path;
+      if(!binaryPath){const chosen=await dialog.showOpenDialog(mcpModal||window,{properties:['openFile'],title:engine.locale==='en'?'Choose existing executable':'选择已有可执行文件'});if(chosen.canceled)return {cancelled:true};binaryPath=chosen.filePaths[0];}
+      return depManager.bindCustomPath(payload.id,binaryPath);
+    }
+    if(command==='dep-unbind')return depManager.unbindCustomPath(payload.id);
+    if(command==='dep-diagnostics')return depManager.exportDiagnostics({version:packageInfo.version,mode,hub:engine.productHub.snapshot(),errors:{total:Object.values(engine.receiptStore.records).filter(r=>r.status==='failed').length},receipts:{total:Object.keys(engine.receiptStore.records).length+engine.receiptStore.archivedCount,unknown:Object.values(engine.receiptStore.records).filter(r=>['unknown','claimed'].includes(r.status)).length}});
+
     if(command==='boutique-board-open')return openBoutiqueBoard();
     if(command==='boutique-board-data')return boardState();
     if(command==='boutique-board-close'){boutiqueBoard?.close();return {closed:true};}
@@ -391,7 +430,7 @@ app.whenReady().then(async () => {
     }
     if (['cad-read-stl', 'cad-render-views', 'sop-cad-ip-recheck'].includes(command)) {
       if (!cadReview) cadReview = new CadReviewService({
-        dataDir, sop: engine.sop, roots: [path.join(downloadDir || dataDir, 'VA-Model-Drafts')],
+        dataDir, sop: engine.sop, roots: [path.join(downloadDir || dataDir, 'VA-Model-Drafts'),path.join(dataDir,'sample-drafts')],
         paused: () => engine.paused || engine.receiptStore.hasUncertain(), emit: () => engine.emit(),
         provider: () => {
           if (!engine.productHub.isConfigured('safesellai')) throw new Error('CAD_SAFESELL_MCP_REQUIRED');
@@ -543,27 +582,11 @@ app.whenReady().then(async () => {
         portalTenant: portal.tenant_name || portal.tenant_id || '',
       });
     }
-    if (command === 'hub-test') {
-      const id = String(payload?.id || '');
-      const raw = engine.productHub.getRaw(id);
-      if (!raw) throw new Error('Unknown service');
-      const testCfg = {
-        ...raw,
-        ...(payload?.url !== undefined ? { url: payload.url } : {}),
-        ...(payload?.token ? { token: payload.token } : {}),
-      };
-      const tested = await testHubMcp(testCfg);
-      engine.productHub.update(id, {
-        ...(payload?.url !== undefined ? { url: payload.url } : {}),
-        ...(payload?.token ? { token: payload.token } : {}),
-        enabled: true,
-        last_checked_at: new Date().toISOString(),
-        last_status: `ok:${tested.count}`,
-        tools: tested.tools,
-      });
-      engine.emit();
-      return { ...tested, hub: engine.productHub.snapshot({ portalConnected: Boolean(engine.sellerStar) }) };
+    if(command==='hub-test') {
+      const id=String(payload.id||'');engine.productHub.update(id,{...(payload.url!==undefined?{url:payload.url}:{}),...(payload.token?{token:payload.token}:{})});
+      const tested=await engine.productHub.probe(id);engine.emit();return {...tested,hub:engine.productHub.snapshot()};
     }
+
     if (command === 'sop-ip-check') {
       const targetAsin = String(payload?.asin || '').trim().toUpperCase();
       const item = engine.sop.state.boutique.items.find(i => i.asin === targetAsin) || payload?.item;
@@ -601,6 +624,7 @@ app.whenReady().then(async () => {
       const targetItems = Array.isArray(payload?.items) && payload.items.length
         ? payload.items
         : (lastDiscoveryData?.items || []);
+      if(targetItems.some(i=>i.is_sample||engine.sop.state.boutique.items.find(s=>s.asin===i.asin)?.is_sample))throw Error('SAMPLE_DEMO_ONLY');
       if (!targetItems.length) throw new Error('当前没有待检查的商品列表。');
       let scanRes;
       if (engine.productHub.isConfigured('safesellai')) {
@@ -733,7 +757,7 @@ app.whenReady().then(async () => {
 
       const outDir = path.join(downloadDir || dataDir, 'VA-Model-Drafts');
       let draft;
-      if (engine.productHub.isConfigured('cad_draft')) {
+      if (engine.productHub.isConfigured('cad_draft') && !item?.is_sample) {
         draft = await runCadDraftMcp(engine.productHub.getRaw('cad_draft'), mergedSpec);
       } else {
         draft = generateModelDraft(mergedSpec, outDir);
@@ -785,7 +809,9 @@ app.whenReady().then(async () => {
 
     if (command === 'mcp-connector-open') return openMcpModal(payload?.tab || null);
     if (command === 'mcp-connector-close') {
-      if (mcpModal && !mcpModal.isDestroyed()) mcpModal.close();
+      const target=mcpModal;
+      // Reply before destroying the renderer that owns this invoke (Electron/Windows).
+      setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);
       return { closed: true };
     }
     if (command === 'mcp-connector-info') return buildConnectorInfo();
@@ -919,6 +945,9 @@ app.whenReady().then(async () => {
   }
   if (!engine.tabs.size) await engine.newTab('http://127.0.0.1:' + service.port + '/demo');
   engine.emit();
+  if(onboarding.shouldOpen())openOnboarding();
+  // Only configured services are probed, without invoking chargeable tools. No overlapping probes.
+  let probing=false;hubProbeTimer=setInterval(async()=>{if(probing||engine.paused)return;probing=true;try{await engine.productHub.probeAll();}catch{}finally{probing=false;}},300000);hubProbeTimer.unref();
   if (process.argv.includes('--test-minimize')) window.minimize();
   if (process.argv.includes('--open-mcp-modal')) setTimeout(() => openMcpModal(), 250);
 }).catch(error => {
@@ -928,6 +957,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
+  clearInterval(hubProbeTimer);if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.destroy();
   if (mcpModal && !mcpModal.isDestroyed()) mcpModal.destroy();
   if (discoveryModal && !discoveryModal.isDestroyed()) discoveryModal.destroy();
   relay?.close();
