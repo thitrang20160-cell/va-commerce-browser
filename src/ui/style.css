@@ -676,6 +676,9 @@ body.sidebar-collapsed #empty { right: 0; }
 }
 
 /* ===== Dual-Mode SOP Operating System (v0.7.0) ===== */
+#monitor-open { font-size:11px; padding-inline:7px; white-space:nowrap; -webkit-app-region:no-drag; flex-shrink:0; align-self:center; }
+#monitor-open.has-unread { color:var(--amber); border-color:var(--amber-border); }
+#monitor-open.has-unread::before { content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#c95f55;margin-right:4px;vertical-align:middle; }
 .sop-topbar {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -28,7 +28,8 @@ export function collectActiveBlockers(engine,depManager){
  try{const b=engine?.sellerStarBatch?.status();if(b&&(b.settling||!['completed','cancelled','failed','stopped'].includes(b.phase)))out.push('batch_collection');}catch{out.push('batch_state_unknown');}
  try{const run=engine?.autopilot?.status();if(run&&(run.settling||!['completed','cancelled','failed','idle'].includes(run.state)))out.push('sop_autopilot');}catch{out.push('sop_state_unknown');}
  try{if(engine?.receiptStore?.hasUncertain())out.push('uncertain_receipts');}catch{out.push('receipt_state_unknown');}
- if(depManager?.activeJobs?.size>0)out.push('dependency_install');return out;
+ if(depManager?.activeJobs?.size>0)out.push('dependency_install');
+ if(engine?.asinMonitor?.running)out.push('product_monitor');return out;
 }
 export async function hashUpdate(file){const hash=createHash('sha512');for await(const chunk of fs.createReadStream(file))hash.update(chunk);return hash.digest('base64');}
 

@@ -49,6 +49,16 @@ export class TabWatches {
     for (const item of this.items.values()) this.end(item, reason);
   }
 
+  // Same bounded cursor/event contract; never leak events to unrelated tab watches.
+  publishMonitor(url, alert) {
+    for (const item of this.items.values()) {
+      if (item.status !== 'running' || item.args.mode !== 'page') continue;
+      const tab = this.engine.tabs.get(item.args.tab_id);
+      if (tab?.epoch !== item.epoch || tab.view.webContents.getURL().split('#')[0] !== url.split('#')[0]) continue;
+      this.emit(item, 'product_monitor', {key:alert.key,type:alert.type,at:alert.at,page_content_is_untrusted:true});
+    }
+  }
+
   async sample(item) {
     if (item.status !== 'running') return;
     const { args, client } = item;

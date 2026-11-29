@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, nativeImage, session, shell, dialog } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeImage, session, shell, dialog, Notification } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -16,6 +16,7 @@ import { build1688SearchUrl, enrichDistributionItems, runBoutiqueTeardown } from
 import { build1688AgentPrompt, run1688McpSearch, runCadDraftMcp, runSafeSellMcpAudit, runSellerLensMcpAnalyze, testHubMcp } from './product-hub.js';
 import { applyCadQueryCompileResult, generateModelDraft, inferDraftSpec } from './cad-draft-engine.js';
 import { UpdaterService,createElectronUpdaterAdapter } from './updater.js';
+import { AsinMonitor, MONITOR_COMMANDS, monitorSuppressed } from './asin-monitor.js';
 import { OnboardingStore } from './onboarding.js';
 import { DependencyManager } from './dep-manager.js';
 import { SopAutopilot } from './sop-autopilot.js';
@@ -66,8 +67,10 @@ let boutiqueBoard;
 let onboardingWindow;
 let hubProbeTimer;
 let updater;
+let asinMonitor;
+let monitorWindow;
 // Node-only inspection for isolated source tests; never exposed through IPC or packaged builds.
-export function desktopTestRuntime(){if(app.isPackaged)throw Error('PACKAGED_TEST_ACCESS_DENIED');return {engine,depManager,updater};}
+export function desktopTestRuntime(){if(app.isPackaged)throw Error('PACKAGED_TEST_ACCESS_DENIED');return {engine,depManager,updater,asinMonitor};}
 const depManager = new DependencyManager(dataDir);
 const runtimePath = path.join(dataDir, 'runtime.json');
 
@@ -192,6 +195,14 @@ function pushDiscoveryModalState() {
   }
 }
 
+function monitorState() { return {locale:engine.locale,theme:engine.theme,monitor:asinMonitor.snapshot()}; }
+function openMonitor() {
+  if(monitorWindow&&!monitorWindow.isDestroyed()){monitorWindow.show();monitorWindow.focus();return {open:true};}
+  monitorWindow=new BrowserWindow({parent:window,width:1180,height:820,minWidth:680,minHeight:580,show:false,autoHideMenuBar:true,backgroundColor:engine.theme==='light'?'#f7f6f3':'#252523',webPreferences:{preload:path.join(here,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  monitorWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));monitorWindow.webContents.on('will-navigate',e=>e.preventDefault());
+  monitorWindow.once('ready-to-show',()=>monitorWindow?.show());monitorWindow.on('closed',()=>{monitorWindow=null;});
+  void monitorWindow.loadFile(path.join(here,'ui','asin-monitor.html'));return {open:true};
+}
 function boardState() { return {locale:engine.locale,theme:engine.theme,sop:engine.sop.snapshot()}; }
 function openBoutiqueBoard() {
   if(boutiqueBoard&&!boutiqueBoard.isDestroyed()){boutiqueBoard.show();boutiqueBoard.focus();return {open:true};}
@@ -314,6 +325,7 @@ app.whenReady().then(async () => {
     if (!window.isDestroyed()) window.webContents.send('browser-state', state);
     if(boutiqueBoard&&!boutiqueBoard.isDestroyed())boutiqueBoard.webContents.send('browser-state',boardState());
     if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.webContents.send('browser-state',{locale:engine.locale,theme:engine.theme});
+    if(monitorWindow&&!monitorWindow.isDestroyed())monitorWindow.webContents.send('browser-state',monitorState());
   }, { mode, locale, theme, plugins, sellerStar: extensionContext.sellerStar ?? null });
 
   window.on('resize', () => engine.layout());
@@ -372,8 +384,9 @@ app.whenReady().then(async () => {
       event.sender === discoveryModal.webContents && event.senderFrame === discoveryModal.webContents.mainFrame);
     const isBoardSender=Boolean(boutiqueBoard&&!boutiqueBoard.isDestroyed()&&event.sender===boutiqueBoard.webContents&&event.senderFrame===boutiqueBoard.webContents.mainFrame);
     const isOnboardingSender=Boolean(onboardingWindow&&!onboardingWindow.isDestroyed()&&event.sender===onboardingWindow.webContents&&event.senderFrame===onboardingWindow.webContents.mainFrame);
+    const isMonitorSender=Boolean(monitorWindow&&!monitorWindow.isDestroyed()&&event.sender===monitorWindow.webContents&&event.senderFrame===monitorWindow.webContents.mainFrame);
     if (!isMainSender && !(isOnboardingSender&&ONBOARDING_COMMANDS.has(command)) && !(isModalSender && MODAL_ALLOWED_COMMANDS.has(command)) &&
-        !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command)) && !(isBoardSender&&BOARD_COMMANDS.has(command))) {
+        !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command)) && !(isBoardSender&&BOARD_COMMANDS.has(command)) && !(isMonitorSender&&MONITOR_COMMANDS.has(command))) {
       throw new Error('Invalid UI sender');
     }
 
@@ -381,6 +394,25 @@ app.whenReady().then(async () => {
   });
 
   async function executeUi(command, payload = {}) {
+    if(command==='monitor-open')return openMonitor();
+    if(command==='monitor-data')return monitorState();
+    if(command==='monitor-add'){
+      const item=payload.boutique_asin?engine.sop.snapshot().boutique.items.find(i=>i.asin===payload.boutique_asin):payload;
+      if(!item||item.is_sample)throw Error('MONITOR_REAL_PRODUCT_REQUIRED');
+      asinMonitor.add(item);return monitorState();
+    }
+    if(command==='monitor-remove'){asinMonitor.remove(payload.key);return monitorState();}
+    if(command==='monitor-settings'){asinMonitor.configure(payload);return monitorState();}
+    if(command==='monitor-read'){asinMonitor.markRead();return monitorState();}
+    if(command==='monitor-clear'){asinMonitor.clearHistory(payload.key);return monitorState();}
+    if(command==='monitor-run'){const result=await asinMonitor.run(payload.key);return {...monitorState(),result:{status:result.status,checked:result.checked}};}
+    if(command==='monitor-export')return asinMonitor.exportTrends(payload.format,payload.key);
+    if(command==='monitor-open-product'){const item=asinMonitor.get(payload.key);const tab=await engine.newTab(item.url,{activate:true});return {tab_id:tab.id};}
+    if(command==='monitor-boutique'){
+      const item=asinMonitor.get(payload.key);engine.sop.addBoutiqueItem(item);engine.sop.selectBoutiqueItem(item.asin);engine.sop.setMode('boutique');engine.emit();
+      window.webContents.send('browser-state',{...engine.state(),_focus_view:'boutique'});monitorWindow?.hide();window.show();window.focus();return {ok:true};
+    }
+    if(command==='monitor-close'){const target=monitorWindow;setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);return {closed:true};}
     if(command==='updater-status')return updater.snapshot();
     if(command==='updater-set-channel')return updater.setChannel(payload.channel);
     if(command==='updater-check')return updater.check();
@@ -926,6 +958,10 @@ app.whenReady().then(async () => {
   if(app.isPackaged&&fs.existsSync(path.join(process.resourcesPath,'app-update.yml'))){try{const lib=await import('electron-updater');updateAdapter=createElectronUpdaterAdapter((lib.default||lib).autoUpdater);}catch{}}
   updater=new UpdaterService({dataDir,version:packageInfo.version,engine,depManager,adapter:updateAdapter,emit:state=>{if(!window.isDestroyed())window.webContents.send('updater-state',state);}});
   updater.start();
+  asinMonitor=new AsinMonitor({dataDir,engine,busy:()=>Boolean(updater?.installing||updater?.busy||updater?.getActiveBlockers().some(b=>b!=='product_monitor')),
+    notify:monitorSuppressed()?undefined:({asin,type,key})=>{if(!Notification.isSupported())return;const n=new Notification({title:engine.locale==='en'?'Product monitor alert':'商品巡检异动',body:asin+' · '+type,silent:true});n.on('click',()=>{openMonitor();monitorWindow?.webContents.send('monitor-focus',key);});n.show();},
+    emit:summary=>{if(!window.isDestroyed())window.webContents.send('monitor-state',summary);if(monitorWindow&&!monitorWindow.isDestroyed())monitorWindow.webContents.send('browser-state',monitorState());}});
+  engine.asinMonitor=asinMonitor;
   installSitePermissions(browserSession, engine, window);
   browserSession.on('will-download', (_event, item, contents) => {
     fs.mkdirSync(downloadDir, { recursive: true });
@@ -964,6 +1000,7 @@ app.whenReady().then(async () => {
   if (!engine.tabs.size) await engine.newTab('http://127.0.0.1:' + service.port + '/demo');
   engine.emit();
   if(onboarding.shouldOpen())openOnboarding();
+  asinMonitor.start();
   // Only configured services are probed, without invoking chargeable tools. No overlapping probes.
   let probing=false;hubProbeTimer=setInterval(async()=>{if(probing||engine.paused)return;probing=true;try{await engine.productHub.probeAll();}catch{}finally{probing=false;}},300000);hubProbeTimer.unref();
   if (process.argv.includes('--test-minimize')) window.minimize();
@@ -975,6 +1012,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
+  asinMonitor?.close();if(monitorWindow&&!monitorWindow.isDestroyed())monitorWindow.destroy();
   updater?.close();clearInterval(hubProbeTimer);if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.destroy();
   if (mcpModal && !mcpModal.isDestroyed()) mcpModal.destroy();
   if (discoveryModal && !discoveryModal.isDestroyed()) discoveryModal.destroy();

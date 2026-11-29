@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('browserUI', {
   command: (name, args) => ipcRenderer.invoke('browser-ui', name, args),
+  subscribeMonitor: callback => {const listener=(_event,state)=>callback(state);ipcRenderer.on('monitor-state',listener);return ()=>ipcRenderer.removeListener('monitor-state',listener);},
   subscribeUpdater: callback => {const listener=(_event,state)=>callback(state);ipcRenderer.on('updater-state',listener);return ()=>ipcRenderer.removeListener('updater-state',listener);},
   subscribe: (callback) => {
     const listener = (_event, state) => callback(state);

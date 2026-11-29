@@ -1,4 +1,10 @@
-# VA 电商AI浏览器 · VA Commerce Browser (`v1.1.0`)
+# VA 电商AI浏览器 · VA Commerce Browser (`v1.2.0`)
+
+## Daily product monitor (v1.2.0)
+
+Use **Monitor** in the permanent browser toolbar, or **Add to monitor** on a boutique product. The independent window stores only bounded local metrics: up to 30 products, 180 snapshots per product and 200 alerts. It reads nine marketplaces without adding MCP tools. Daily checks use ±15% jitter; all attempts, including manual checks and restarts, respect a 60-minute minimum. Checks run in inactive owned tabs and defer while paused or business tasks are busy. Verification/sign-in stops the whole sweep and preserves the baseline; complete it manually and retry later.
+
+Native-currency price, BSR and offers appear as offline SVG trends. Alerts cover offers, same-currency price, BuyBox, BSR and visible new 1–3 star reviews. Notifications can be muted; exports are CSV/JSON. No whole-page HTML or screenshots are retained by monitoring. Only currently visible page signals are available; fixture tests do not establish live site compatibility. The app must remain open. See [monitor acceptance](docs/MILESTONE_6_MONITOR_ACCEPTANCE.md).
 
 ## Multi-marketplace discovery (v1.1.0)
 
@@ -6,7 +12,7 @@ Select Amazon US/UK/DE/FR/IT/ES/JP, TikTok Shop or Temu in the discovery workben
 
 Cards, gallery, reasons, CSV/JSON and boutique reports preserve origin and native currency (USD/GBP/EUR/JPY). Prices and costs are never implicitly converted. Lifetime sold totals do not become monthly sales. A CAPTCHA, slider, robot check or sign-in wall stops extraction; finish it manually and explicitly analyze again. Changed or virtualized markup may yield no results.
 
-All origins reuse boutique shortlists, CAD drafts, 1688 prompts and offline reports. For a non-USD reference, explicitly enter a USD planning price before using the existing US/FBA economics model. Only Amazon US is supported by the current SellerStar collection pipeline; other origins cannot be selected or automatically submitted. Multi-marketplace shortlist ASIN conflicts are reported rather than overwriting existing work. Live platform access, local fee schedules and timed ASIN monitoring are outside this release's local fixture acceptance. See [plugin contract](docs/PLUGIN_GUIDE.md) and [acceptance boundaries](docs/MILESTONE_6_PLUGINS_ACCEPTANCE.md).
+All origins reuse boutique shortlists, CAD drafts, 1688 prompts and offline reports. For a non-USD reference, explicitly enter a USD planning price before using the existing US/FBA economics model. Only Amazon US is supported by the current SellerStar collection pipeline; other origins cannot be selected or automatically submitted. Multi-marketplace shortlist ASIN conflicts are reported rather than overwriting existing work. Live platform access, local fee schedules are outside this release's local fixture acceptance. See [plugin contract](docs/PLUGIN_GUIDE.md) and [acceptance boundaries](docs/MILESTONE_6_PLUGINS_ACCEPTANCE.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org/)

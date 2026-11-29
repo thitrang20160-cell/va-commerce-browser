@@ -226,7 +226,7 @@ async function withMcpClient(cfg, fn, { timeoutMs = 45000 } = {}) {
   if (!url) throw new Error('尚未配置该产品的 MCP 服务地址。');
   const headers = {};
   if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
-  const client = new Client({ name: 'va-commerce-browser-hub', version: '1.1.0' }, { capabilities: {} });
+  const client = new Client({ name: 'va-commerce-browser-hub', version: '1.2.0' }, { capabilities: {} });
   const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers, redirect: 'error' } });
   const timer = setTimeout(() => { void client.close().catch(() => {}); }, timeoutMs);
   try {
