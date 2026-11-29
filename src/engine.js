@@ -119,6 +119,7 @@ export class BrowserEngine {
       paused: this.paused,
       active: this.active,
       sop: this.sop.snapshot(),
+      autopilot: this.autopilot?.status() || null,
       product_hub: this.productHub.snapshot({ portalConnected: Boolean(this.sellerStar) }),
       ...this.plugins.describeState(this),
       tabs: [...this.tabs.values()].map(t => this.describe(t)),

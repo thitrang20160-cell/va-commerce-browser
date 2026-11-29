@@ -15,6 +15,8 @@ import { build1688SearchUrl, enrichDistributionItems, runBoutiqueTeardown } from
 import { build1688AgentPrompt, run1688McpSearch, runCadDraftMcp, runSafeSellMcpAudit, runSellerLensMcpAnalyze, testHubMcp } from './product-hub.js';
 import { applyCadQueryCompileResult, generateModelDraft, inferDraftSpec } from './cad-draft-engine.js';
 import { DependencyManager } from './dep-manager.js';
+import { SopAutopilot } from './sop-autopilot.js';
+import { createSopAutopilotAdapter } from './sop-autopilot-adapter.js';
 import { CadReviewService } from './cad-review.js';
 import { createSafeSellDesignProvider } from './product-hub.js';
 
@@ -134,9 +136,20 @@ function openMcpModal(initialTab = null) {
 function buildDiscoveryModalPayload() {
   const sopSnap = engine?.sop?.snapshot() ?? null;
   const rules = sopSnap?.distribution || {};
-  const enrichedResult = lastDiscoveryData ? {
-    ...lastDiscoveryData,
-    items: enrichDistributionItems(lastDiscoveryData.items || [], rules),
+  const run = engine?.autopilot?.status();
+  const restoringRun = run?.mode === 'distribution' && (!lastDiscoveryData || !['completed','cancelled','failed'].includes(run.state));
+  const discovery = restoringRun ? {
+    ...(lastDiscoveryData || {}), account: { status:'connected', tenant_id:run.tenant_id },
+    items: run.rows.map((row,index)=>({...(lastDiscoveryData?.items?.find(i=>i.asin===row.item.asin)||{}),...row.item,rank:index+1})),
+  } : lastDiscoveryData;
+  const enrichedResult = discovery ? {
+    ...discovery,
+    items: enrichDistributionItems(discovery.items || [], rules).map(item=>{
+      const row=restoringRun ? run.rows.find(r=>r.item.asin===item.asin) : null;
+      if(!row) return item;
+      return {...item, distribution_safe:['ready','override'].includes(row.outcome),
+        safesell_verdict:row.outcome==='ready'?'可上':row.outcome==='override'?'人工放行':row.outcome==='rejected'?'命中风险':'部分未查成'};
+    }),
   } : null;
   return {
     locale: engine?.locale || 'zh-CN',
@@ -146,6 +159,7 @@ function buildDiscoveryModalPayload() {
     paused: Boolean(engine?.paused),
     focus_asin: lastDiscoveryFocusAsin,
     sop: sopSnap,
+    autopilot: engine?.autopilot?.status() || null,
     result: enrichedResult,
   };
 }
@@ -282,6 +296,7 @@ app.whenReady().then(async () => {
   ]);
 
   const DISCOVERY_MODAL_COMMANDS = new Set([
+    'sop-autopilot-start', 'sop-autopilot-control', 'sop-autopilot-status',
     'discovery-modal-data',
     'discovery-modal-close',
     'discovery-modal-open-url',
@@ -309,6 +324,19 @@ app.whenReady().then(async () => {
       throw new Error('Invalid UI sender');
     }
 
+    return executeUi(command, payload);
+  });
+
+  async function executeUi(command, payload = {}) {
+    if (command === 'sellerstar-batch-start' && engine.autopilot?.status() && !['completed','cancelled','failed'].includes(engine.autopilot.status().state)) throw new Error('AUTOPILOT_FINAL_CONFIRMATION_REQUIRED');
+    if (command === 'sop-autopilot-status') return engine.autopilot.status();
+    if (command === 'sop-autopilot-control') return engine.autopilot.control(payload);
+    if (command === 'sop-autopilot-start') {
+      const items = payload.mode === 'boutique'
+        ? engine.sop.state.boutique.items.filter(i => i.asin === payload.asin)
+        : (lastDiscoveryData?.items || []);
+      return engine.autopilot.start({ ...payload, items, tenant_id: payload.mode === 'distribution' ? lastDiscoveryData?.account?.tenant_id : null });
+    }
     if (['cad-read-stl', 'cad-render-views', 'sop-cad-ip-recheck'].includes(command)) {
       if (!cadReview) cadReview = new CadReviewService({
         dataDir, sop: engine.sop, roots: [path.join(downloadDir || dataDir, 'VA-Model-Drafts')],
@@ -807,6 +835,11 @@ app.whenReady().then(async () => {
       engine.emit();
       return engine.state();
     });
+  }
+
+  engine.autopilot = new SopAutopilot({ dataDir,
+    adapter: createSopAutopilotAdapter({ engine, execute: executeUi, outDir: path.join(downloadDir || dataDir, 'VA-SOP') }),
+    emit: () => { engine.emit(); pushDiscoveryModalState(); },
   });
 
   installSitePermissions(browserSession, engine, window);

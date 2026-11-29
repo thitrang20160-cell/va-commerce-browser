@@ -180,7 +180,7 @@ async function withMcpClient(cfg, fn, { timeoutMs = 45000 } = {}) {
   if (!url) throw new Error('尚未配置该产品的 MCP 服务地址。');
   const headers = {};
   if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
-  const client = new Client({ name: 'va-commerce-browser-hub', version: '0.8.0' }, { capabilities: {} });
+  const client = new Client({ name: 'va-commerce-browser-hub', version: '0.12.0' }, { capabilities: {} });
   const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } });
   const timer = setTimeout(() => { void client.close().catch(() => {}); }, timeoutMs);
   try {
@@ -225,6 +225,49 @@ export function createSafeSellDesignProvider(cfg, callOverride = null) {
       const data = res.data || res;
       const scanned = data.scanned !== false && ['clip', 'v5_2'].includes(data.routeTaken) && Array.isArray(data.results);
       return { scanned, matches: data.results || [], source: 'safesellai_mcp_design_image', charged_scoin: data.scoinConsumed ?? null };
+    },
+  };
+}
+
+// Each dimension is a separate, receipted operation. The website bridge returns
+// SSE events for text and a results array for images (not legacy store_audit rows).
+export function createSafeSellSopProvider(cfg, callOverride = null) {
+  const call = callOverride || ((name, args) => withMcpClient(cfg, async client => {
+    const res = await client.callTool({ name, arguments: args });
+    const parsed = parseMcpToolJson(res);
+    if (res?.isError || !parsed || parsed.status >= 400) throw new Error('SOP_SAFESELL_REQUEST_FAILED');
+    return parsed;
+  }, { timeoutMs: 180000 }));
+  return {
+    async quote(stage) {
+      const res = await call('get_balance', {}), data = res.data || res;
+      return { cost: stage === 'safesell_design' ? data.pricing?.imageCheckBatch : data.pricing?.troCheck, balance: data.totalRemaining };
+    },
+    async scan(stage, item) {
+      const design = stage === 'safesell_design';
+      if (design && !item.image) return { scanned:false, dims:{design_patent:{scanned:false}}, refs:[], hits:[], compliance_status:'pending', charged_scoin:0 };
+      const res = await call('website_request', { method:'POST', path:design ? '/api/patents/batch-image-search' : '/api/check-brands-batch',
+        body: design ? {imageUrls:[item.image],platform:'amazon'} : {brands:[{title:item.title,brand:'',rowIndex:0}],enableVision:false,enableCompliance:false} });
+      const data = res.data || res;
+      if (design) {
+        const row = data.results?.find(r=>r.idx===0) || data.results?.[0];
+        const scanned = row?.ok===true && row.scanned?.patent===true && row.scanned?.tro===true;
+        const refs = (row?.patentMatches || []).map(m=>({dim:'design',label:String(m.patent_number||m.patent_id||m.publication_number||''),similarity:m.similarity??m.score??null,title:m.title||''}));
+        const hits = (row?.troMatches || []).map(m=>({isTro:true,word:String(m.brand||m.plaintiff||m.case_number||'TRO'),reason:m.title||''}));
+        return {scanned, dims:{design_patent:{scanned:row?.scanned?.patent===true},tro_image:{scanned:row?.scanned?.tro===true}},refs,hits,
+          compliance_status:!scanned?'pending':hits.length||refs.some(r=>Number(r.similarity)>=.78)?'rejected':'passed',
+          risk_basis:scanned && !hits.length && refs.some(r=>Number(r.similarity)>=.78)?'design_similarity':null,
+          charged_scoin:data.scoinCharged??data.scoinConsumed??null,source:'safesellai_mcp'};
+      }
+      const row = data.events?.map(e=>e.data).find(r=>r?.rowIndex===0 && typeof r.risk==='string');
+      const scanned = Boolean(row) && row.scanned!==false && ['禁止使用','高风险','中风险','低风险','安全'].includes(row.risk);
+      const checks = [row?.brandCheck,...(row?.titleChecks||[]),...(row?.featureChecks||[]),...(row?.descChecks||[])].filter(Boolean);
+      const hits = checks.map(r=>({word:String(r.word||r.brand||''),risk:r.risk,isTro:r.isTro===true,reason:r.details||r.advice||''}));
+      for(const r of row?.troHits||[]) hits.push({word:String(r.brand||r.word||'TRO'),isTro:true,reason:r.reason||''});
+      if(row?.isTro===true && !hits.some(h=>h.isTro)) hits.push({word:'TRO',isTro:true});
+      return {scanned,dims:{trademark_text:{scanned}},hits,refs:[],source:'safesellai_mcp',
+        compliance_status:!scanned?'pending':hits.some(h=>h.isTro)||/高风险|禁止|high|block/i.test(row.risk)?'rejected':/中风险|medium|rewrite/i.test(row.risk)?'pending':'passed',
+        charged_scoin:data.scoinCharged??data.scoinConsumed??null};
     },
   };
 }

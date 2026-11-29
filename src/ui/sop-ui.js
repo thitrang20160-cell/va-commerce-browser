@@ -1,5 +1,6 @@
 function bindSopStudio($, command) {
   let state = null;
+  const updateAutopilot = bindSopAutopilot($('sop-autopilot'), (name,payload)=>window.browserUI.command(name,payload), ()=>({mode:'boutique',asin:state?.sop?.boutique?.active_asin}));
   let busyTeardown = false;
   let busySafeSell = false;
   let busySellerLens = false;
@@ -790,6 +791,8 @@ function bindSopStudio($, command) {
 
   return function updateSop(nextState) {
     state = nextState;
+    if ($('sop-autopilot')) $('sop-autopilot').hidden = nextState?.sop?.mode !== 'boutique' && !nextState?.autopilot;
+    updateAutopilot(nextState);
     const cur = sop();
     const mode = cur.mode === 'boutique' ? 'boutique' : 'distribution';
     document.documentElement.dataset.sopMode = mode;

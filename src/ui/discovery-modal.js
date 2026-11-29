@@ -124,6 +124,7 @@
   let justQueued = false;
   let lastRenderedMode = null;
   const selected = new Set();
+  const updateAutopilot = bindSopAutopilot($('gallery-autopilot'), (name,args)=>window.browserUI.command(name,args), ()=>({mode:'distribution',collection_mode:collectionMode}), rows=>{selected.clear();for(const r of rows)selected.add(r.asin);});
 
   const t = (key, ...args) => {
     const dict = I18N[locale] || I18N.en;
@@ -317,6 +318,11 @@
     $('m-distribution').className = 'sop-mode-btn' + (isDist ? ' active' : '');
 
     $('scope-pills').hidden = !(isDist && canCollect);
+    const run = payload?.autopilot;
+    const fixedScope = run?.mode === 'distribution' && !['completed','cancelled','failed'].includes(run.state);
+    if (fixedScope) collectionMode = run.collection_mode;
+    $('scope-all').disabled = Boolean(fixedScope);
+    $('scope-main').disabled = Boolean(fixedScope);
     $('scope-all').classList.toggle('active', collectionMode === 'all_variants');
     $('scope-main').classList.toggle('active', collectionMode === 'main_only');
 
@@ -341,6 +347,8 @@
   }
 
   function render() {
+    updateAutopilot(payload);
+    $('gallery-autopilot').hidden = sopMode() !== 'distribution';
     if (!payload) return;
     document.documentElement.dataset.theme = payload.theme === 'light' ? 'light' : 'dark';
     if (payload.locale && I18N[payload.locale] && payload.locale !== locale) {
@@ -428,13 +436,16 @@
       badge.textContent = item.decision === 'eligible' ? t('decisionOk') : t('decisionWarn');
       thumbWrap.append(rank, badge);
 
-      if (isDist && canCollect) {
+      const safePoolReview = payload.autopilot?.gate?.code === 'final_confirmation';
+      if (isDist && (canCollect || safePoolReview)) {
         const pickWrap = document.createElement('label');
         pickWrap.className = 'card-pick';
         pickWrap.onclick = e => e.stopPropagation();
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.checked = selected.has(item.asin);
+        cb.disabled = safePoolReview;
+        if (safePoolReview) cb.title = locale === 'en' ? 'This confirmation is bound to the displayed safe pool.' : '本次确认绑定所显示的安全池。';
         cb.onchange = () => {
           if (cb.checked) selected.add(item.asin);
           else selected.delete(item.asin);
@@ -460,7 +471,8 @@
           const isBad = item.safesell_verdict === '命中风险';
           const isOk = item.safesell_verdict === '可上';
           sv.className = 'guard-pill ' + (isBad ? 'guard-risk' : isOk ? 'badge-ok' : 'badge-warn');
-          sv.textContent = '🛡️ ' + item.safesell_verdict;
+          const verdictLabels = {'可上':'Screened','命中风险':'Risk found','人工放行':'Human override','部分未查成':'Not fully scanned'};
+          sv.textContent = '🛡️ ' + (locale === 'en' ? verdictLabels[item.safesell_verdict] || item.safesell_verdict : item.safesell_verdict);
           guardRow.append(sv);
         }
         if (item.already_collected) {
@@ -613,6 +625,10 @@
 
   $('btn-collect-selected').onclick = async () => {
     const chosen = itemsList().filter(row => selected.has(row.asin));
+    if (payload?.autopilot && !['completed','cancelled','failed'].includes(payload.autopilot.state)) {
+      $('gallery-autopilot').scrollIntoView({block:'start'});
+      setFooter(locale==='en'?'Confirm transfer in the Autopilot safety gate.':'请在自动驾驶安全闸门中确认推送。'); return;
+    }
     if (!chosen.length || !payload?.result?.account?.tenant_id) return;
     try {
       const job = await cmd('sellerstar-batch-start', {

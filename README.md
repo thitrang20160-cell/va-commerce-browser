@@ -1,4 +1,4 @@
-# VA 电商AI浏览器 · VA Commerce Browser (`v0.11.0`)
+# VA 电商AI浏览器 · VA Commerce Browser (`v0.12.0`)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org/)
@@ -194,3 +194,8 @@ npm test
 If VA Commerce Browser saves your agents tokens or stops headless browsers from wiping your logins, please consider leaving a **GitHub Star**!
 
 [MIT License](LICENSE)
+
+
+### v0.12.0 SOP Autopilot
+
+Run selected boutique steps, or screen a distribution batch into a human-confirmed safe pool. Durable checkpoints, per-operation SHA256 receipts, score/risk/budget/transfer gates, explicit restart resume. No new standard MCP tools. See [Milestone 2 acceptance](docs/MILESTONE_2_ACCEPTANCE.md) for setup, boundaries and reproducible isolated checks.
