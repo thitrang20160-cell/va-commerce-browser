@@ -44,6 +44,7 @@
       copiedHttp: '✓ 已复制本地 /mcp 端点地址。',
       demoOpened: '✓ 已在浏览器中打开本地连接测试页。',
       desc: {
+        antigravity: '写入 ~/.gemini/config/mcp_config.json，让 Google Antigravity 直接共享真实登录态与后台标签页。',
         'claude-code': '写入全局 ~/.claude.json，让 Claude Code 直接共享本浏览器的真实登录与后台标签页。',
         codex: '通过官方 codex mcp add 注册到 Codex CLI，后台检索与选品不抢当前窗口焦点。',
         cursor: '写入 ~/.cursor/mcp.json，在 Cursor Agent 中调用紧凑快照与本机视频阅读。',
@@ -94,6 +95,7 @@
       copiedHttp: '✓ Copied local /mcp URL.',
       demoOpened: '✓ Opened the local MCP test page in the browser.',
       desc: {
+        antigravity: 'Writes to ~/.gemini/config/mcp_config.json so Google Antigravity shares real logins and background tabs.',
         'claude-code': 'Writes to ~/.claude.json so Claude Code shares your real logins and background tabs.',
         codex: 'Registers via codex mcp add into ~/.codex/config.toml for zero-focus-steal background tasks.',
         cursor: 'Writes to ~/.cursor/mcp.json to give Cursor Agent compact -93.5% token snapshots.',
@@ -105,6 +107,7 @@
   };
 
   const ICONS = {
+    antigravity: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 12 4l7 15"/><path d="M8.5 14.5c2.2-1.4 4.8-1.4 7 0"/></svg>',
     'claude-code': '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
     codex: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 10 3 2-3 2"/><path d="M13 14h3"/></svg>',
     cursor: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>',

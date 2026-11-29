@@ -48,6 +48,7 @@ export function resolveNodeRuntime({ explicitNode = null } = {}) {
 export function clientTargets() {
   const appData = appDataDir();
   return {
+    antigravity: { id: 'antigravity', label: 'Antigravity', format: 'json', key: 'mcpServers', file: path.join(home, '.gemini', 'config', 'mcp_config.json') },
     'claude-code': { id: 'claude-code', label: 'Claude Code', format: 'json', key: 'mcpServers', file: path.join(home, '.claude.json') },
     codex: { id: 'codex', label: 'Codex CLI', format: 'toml-hint', file: path.join(home, '.codex', 'config.toml') },
     cursor: { id: 'cursor', label: 'Cursor', format: 'json', key: 'mcpServers', file: path.join(home, '.cursor', 'mcp.json') },
@@ -173,6 +174,7 @@ function matchesActiveClient(clientId, activeClients) {
   return activeClients.some(name => {
     const lower = String(name || '').toLowerCase();
     if (lower === clientId) return true;
+    if (clientId === 'antigravity' && (lower.includes('antigravity') || lower === 'agy')) return true;
     if (clientId === 'codex' && lower.includes('codex')) return true;
     if (clientId === 'claude-code' && (lower.includes('claude-code') || lower === 'claude')) return true;
     if (clientId === 'claude-desktop' && lower.includes('claude-desktop')) return true;
@@ -195,7 +197,7 @@ export function inspectMcpConnector({
   const targets = clientTargets();
   const bridgePath = path.join(projectRoot, 'src', 'bridge.js');
   const genericSpec = buildServerSpec({ client: 'my-agent', mode, projectRoot, nodeExec });
-  const clients = ['claude-code', 'codex', 'cursor', 'windsurf', 'claude-desktop', 'cline'].map(id => {
+  const clients = ['antigravity', 'claude-code', 'codex', 'cursor', 'windsurf', 'claude-desktop', 'cline'].map(id => {
     const t = targets[id];
     const state = t.format === 'json'
       ? readJsonConfigured(t.file, serverName, bridgePath)

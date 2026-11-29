@@ -320,6 +320,7 @@ html[data-theme="light"] .tab-pill.active {
   place-items: center;
   flex-shrink: 0;
 }
+.icon-antigravity { background: rgba(99, 102, 241, 0.16); color: #818cf8; border: 1px solid rgba(129, 140, 248, 0.34); }
 .icon-claude-code { background: rgba(217, 119, 87, 0.14); color: #f09574; border: 1px solid rgba(217, 119, 87, 0.32); }
 .icon-codex { background: rgba(226, 232, 240, 0.1); color: #e2e8f0; border: 1px solid rgba(226, 232, 240, 0.22); }
 .icon-cursor { background: rgba(59, 130, 246, 0.14); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.32); }
@@ -327,6 +328,7 @@ html[data-theme="light"] .tab-pill.active {
 .icon-claude-desktop { background: rgba(217, 119, 87, 0.12); color: #e68868; border: 1px solid rgba(217, 119, 87, 0.28); }
 .icon-cline { background: rgba(139, 92, 246, 0.14); color: #a78bfa; border: 1px solid rgba(167, 139, 250, 0.32); }
 
+html[data-theme="light"] .icon-antigravity { background: #eef0ff; color: #4338ca; border-color: #c7d2fe; }
 html[data-theme="light"] .icon-claude-code { background: #fdf0ea; color: #c85d38; border-color: #f4d3c5; }
 html[data-theme="light"] .icon-codex { background: #edf1f4; color: #111827; border-color: #cfd8df; }
 html[data-theme="light"] .icon-cursor { background: #ebf3fe; color: #1d5bd6; border-color: #c7ddfb; }
