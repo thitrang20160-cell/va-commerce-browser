@@ -473,13 +473,13 @@ app.whenReady().then(async () => {
     if (command === 'discovery-modal-open') return openDiscoveryModal(payload?.result || null, payload?.focus_asin || null);
     if (command === 'discovery-modal-data') return buildDiscoveryModalPayload();
     if (command === 'discovery-modal-close') {
-      if (discoveryModal && !discoveryModal.isDestroyed()) discoveryModal.close();
+      const target=discoveryModal;setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);
       return { closed: true };
     }
     if (command === 'discovery-modal-open-url') {
       const targetUrl = engine.validateUrl(String(payload?.url || ''));
       const tab = await engine.newTab(targetUrl, { activate: true });
-      if (payload?.close_modal !== false && discoveryModal && !discoveryModal.isDestroyed()) discoveryModal.close();
+      if(payload?.close_modal!==false){const target=discoveryModal;setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);}
       window.focus();
       return engine.describe(tab);
     }

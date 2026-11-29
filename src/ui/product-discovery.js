@@ -3,6 +3,7 @@ function bindProductDiscovery($, command) {
   const selected = new Set();
   const i18n = window.browserI18n;
   const t = (key, ...args) => i18n ? i18n.t(key, ...args) : key;
+  const L=(zh,en)=>state?.locale==='en'?en:zh;
   const panel = $('product-discovery');
   const message = $('discovery-message');
   const statuses = {
@@ -46,7 +47,7 @@ function bindProductDiscovery($, command) {
     $('discovery-items').replaceChildren(...result.items.map(item => {
       const row = document.createElement('div');
       row.className = 'batch-row discovery-thumb-row';
-      if (ssEnabled) {
+      if (ssEnabled && window.discoveryCanCollect(item)) {
         const pick = document.createElement('input');
         pick.type = 'checkbox';
         pick.checked = selected.has(item.asin);
@@ -71,14 +72,14 @@ function bindProductDiscovery($, command) {
       const title = document.createElement('strong');
       title.textContent = item.rank + ' · ' + item.title;
       const meta = document.createElement('small');
-      const price = item.data.listed_price === null ? '售价未知' : '$' + item.data.listed_price.toFixed(2);
-      const decision = item.decision === 'eligible' ? '符合条件' : '待补充数据';
-      const tags = [item.asin, price, decision];
+      const price = window.discoveryMoney(item.data.listed_price,item);
+      const decision = item.decision === 'eligible' ? L('符合条件','Eligible') : L('待补充数据','Needs evidence');
+      const tags = [item.marketplace||'amazon_us',item.asin, price, decision];
       if (item.already_collected) tags.push('塞星已有');
       if (item.risk_flags?.length) tags.push('⚠ ' + item.risk_flags[0].label);
       meta.textContent = tags.join(' · ');
       const reasons = document.createElement('small');
-      reasons.textContent = item.reasons.slice(0, 2).join(' · ');
+      reasons.textContent = (state?.locale==='en'?(item.reasons_en||item.reasons):item.reasons).slice(0, 2).join(' · ');
       const actions = document.createElement('div');
       actions.className = 'mini-row-links';
       const previewBtn = document.createElement('button');
@@ -105,6 +106,7 @@ function bindProductDiscovery($, command) {
     const input = { intent: $('discovery-intent').value.trim() };
     const keyword = $('discovery-keyword').value.trim();
     if (keyword) input.keyword = keyword;
+    if(!useCurrent)input.marketplace=$('discovery-marketplace').value;
     for (const key of ['strategy', 'fulfillment']) {
       const value = $('discovery-' + key).value;
       if (value) input[key] = value;
@@ -125,12 +127,13 @@ function bindProductDiscovery($, command) {
     render();
     busy = true;
     updateButtons();
-    message.textContent = '正在从 Amazon 读取商品…';
+    message.textContent = L('正在读取目标平台商品…','Reading marketplace products…');
     try {
       result = await command('product-discovery', input);
       if (!result) { message.textContent = '读取失败，请根据提示检查页面。'; return; }
       if (result.status !== 'ok') {
-        message.textContent = statuses[result.status] ?? '当前页没有可读的选品数据。';
+        const en={verification_required:'Verification required. Complete it manually in the foreground, then analyze the current page.',sign_in_required:'Sign in manually, then analyze the current page.',unsupported_store:'Open a supported marketplace page.',browser_busy:'Resume the browser before searching.',keyword_needed:'Enter a search keyword.',no_results:'No product cards were recognized.',page_loading:'Page loading; try analyzing it after loading.'};
+        message.textContent = L(({verification_required:'平台要求验证，请到前台手动完成后分析当前页。',sign_in_required:'平台要求登录，请手动登录后分析当前页。',unsupported_store:'请打开支持的站点页面。'})[result.status]||statuses[result.status]||'当前页没有可读数据。',en[result.status]||'No readable product data.');
         if (result.status === 'keyword_needed') {
           const drawer = panel.querySelector('.advanced-drawer');
           if (drawer) drawer.open = true;
@@ -142,8 +145,7 @@ function bindProductDiscovery($, command) {
       const basis = result.items[0]?.ranking_basis;
       const ranking = basis === 'monthly_contribution_scenario' ? '按月贡献情景排序。' : basis === 'unit_contribution' ? '按单件贡献排序。' : '';
       const ssHint = hasSellerStar() && result.account?.status !== 'connected' ? ' 登录塞星后可确认采集。' : '';
-      message.textContent = (plan.keyword ? plan.keyword + ' · ' : '') + '已读取 ' + result.observed_count + ' 件，排除 ' + result.excluded_count +
-        ' 件，列出 ' + result.items.length + ' 件。' + ssHint + ranking;
+      message.textContent = (plan.keyword ? plan.keyword + ' · ' : '') + L('已读取 '+result.observed_count+' 件，排除 '+result.excluded_count+' 件，列出 '+result.items.length+' 件。'+ssHint+ranking,`Observed ${result.observed_count} · Excluded ${result.excluded_count} · Ranked ${result.items.length}`);
       render();
       openGalleryModal();
     } finally { busy = false; updateButtons(); }
@@ -169,7 +171,7 @@ function bindProductDiscovery($, command) {
     selected.clear();
     const isDist = state?.sop?.mode === 'distribution';
     for (const row of result?.items ?? []) {
-      if (isDist ? row.distribution_safe : row.decision === 'eligible') selected.add(row.asin);
+      if (window.discoveryCanCollect(row) && (isDist ? row.distribution_safe : row.decision === 'eligible')) selected.add(row.asin);
     }
     render();
   };
@@ -179,7 +181,7 @@ function bindProductDiscovery($, command) {
     if ($('discovery-confirm').disabled) return;
     busy = true; updateButtons();
     try {
-      const chosen = result.items.filter(row => selected.has(row.asin));
+      const chosen = result.items.filter(row => selected.has(row.asin)&&window.discoveryCanCollect(row));
       const collectionMode = state?.sop?.distribution?.collection_mode || 'all_variants';
       const job = await command('sellerstar-batch-start', {
         tenant_id: result.account.tenant_id,
@@ -189,5 +191,15 @@ function bindProductDiscovery($, command) {
       if (job) { selected.clear(); render(); $('batch-toggle').click(); }
     } finally { busy = false; updateButtons(); }
   };
-  return next => { state = next; updateButtons(); };
+  function marketControls(){
+    const select=$('discovery-marketplace'),old=select.value||'amazon_us';
+    if(state?.discovery_providers?.length){select.replaceChildren(...state.discovery_providers.map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=L(p.label,p.label_en)+' · '+p.currency;return o;}));select.value=state.discovery_providers.some(p=>p.id===old)?old:'amazon_us';}
+    $('discovery-marketplace-label').textContent=L('目标站点 / 平台','Target marketplace / platform');
+    const provider=state?.discovery_providers?.find(p=>p.id===select.value),symbol=provider?.currency_symbol||'$';
+    const names=[['最低售价','Min price'],['最高售价','Max price'],['月需求下限','Min monthly demand'],['评价数上限','Max reviews'],['最低评分','Min rating'],['最高竞争度','Max competition'],['上架天数上限','Max listing age'],['单件成本','Unit cost'],['最低单件利','Min unit contribution'],['月利润目标','Monthly profit target'],['近月曝光下限','Min monthly exposure']];
+    [...$('discovery-metrics').children].forEach((label,i)=>{label.firstChild.textContent=L(...names[i])+([0,1,7,8,9].includes(i)?' '+symbol:'');});
+    $('discovery-currency-note').textContent=L(`金额筛选以 ${provider?.currency||'USD'} 计；其他币种保留原价并标记待核，不自动换汇。仅 Amazon US 可推送现有塞星采集。`,`Amount filters use ${provider?.currency||'USD'}. Other currencies stay native and need review; no automatic FX. Existing SellerStar collection supports Amazon US only.`);
+  }
+  $('discovery-marketplace').onchange=marketControls;
+  return next => {const changed=state?.locale!==next.locale;state = next;marketControls();if(changed)render();updateButtons();};
 }

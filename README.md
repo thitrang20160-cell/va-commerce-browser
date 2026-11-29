@@ -1,4 +1,12 @@
-# VA 电商AI浏览器 · VA Commerce Browser (`v0.13.0`)
+# VA 电商AI浏览器 · VA Commerce Browser (`v1.1.0`)
+
+## Multi-marketplace discovery (v1.1.0)
+
+Select Amazon US/UK/DE/FR/IT/ES/JP, TikTok Shop or Temu in the discovery workbench, or use the existing `browser_product_discover` tool with an optional `marketplace` parameter. An existing `tab_id` auto-detects its URL. No MCP tools were added: the standard surface stays exactly 29.
+
+Cards, gallery, reasons, CSV/JSON and boutique reports preserve origin and native currency (USD/GBP/EUR/JPY). Prices and costs are never implicitly converted. Lifetime sold totals do not become monthly sales. A CAPTCHA, slider, robot check or sign-in wall stops extraction; finish it manually and explicitly analyze again. Changed or virtualized markup may yield no results.
+
+All origins reuse boutique shortlists, CAD drafts, 1688 prompts and offline reports. For a non-USD reference, explicitly enter a USD planning price before using the existing US/FBA economics model. Only Amazon US is supported by the current SellerStar collection pipeline; other origins cannot be selected or automatically submitted. Multi-marketplace shortlist ASIN conflicts are reported rather than overwriting existing work. Live platform access, local fee schedules and timed ASIN monitoring are outside this release's local fixture acceptance. See [plugin contract](docs/PLUGIN_GUIDE.md) and [acceptance boundaries](docs/MILESTONE_6_PLUGINS_ACCEPTANCE.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org/)

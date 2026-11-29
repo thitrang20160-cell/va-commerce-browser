@@ -4,6 +4,7 @@ import { designRecheckMarkdown } from './cad-review.js';
 import { estimateAmazonFbaFee, normalizeSourcingQuote } from './sourcing-quote.js';
 import { buildDifferentiationMatrix, normalizeDifferentiationMatrix, differentiationHash, differentiationMarkdown } from './differentiation.js';
 import { applyDifferentiationDeltas, inferDraftSpec } from './cad-draft-engine.js';
+import {discoveryIdentity,formatDiscoveryMoney} from './discovery-schema.js';
 export { buildDifferentiationMatrix } from './differentiation.js';
 
 export const BOUTIQUE_STAGES = ['screening','ip_cleared','draft_ready','sampling','approved','rejected'];
@@ -19,7 +20,7 @@ function inferredStage(item) {
   return boutiqueIpState(item)==='clear'?'ip_cleared':'screening';
 }
 export function resolvedBoutiqueProfit(item={}) {
-  const profit={...(item.profit||{sale_price_usd:item.price})};
+  const profit={...(item.profit||{sale_price_usd:!item.currency||item.currency==='USD'?item.price:null})};
   if(profit.fba_fee_mode==='estimate') {
     const estimate=estimateAmazonFbaFee({fba_tier:item.model_draft?.dfm?.fba_tier,weight_kg:profit.weight_kg,package_dims_cm:item.sourcing_quote?.package_dims_cm});
     if(estimate.fee_usd!==null)profit.fba_fee_usd=estimate.fee_usd;
@@ -120,7 +121,7 @@ export function enrichDistributionItems(items = [], rules = {}) {
     const alreadyCollected = Boolean(item.already_collected || item.sellerstar_collection_id);
     const blockedByRisk = riskFlags.length > 0 && rules.block_risk_items !== false;
     const blockedByDup = alreadyCollected && rules.skip_collected !== false;
-    const distributionSafe = item.decision === 'eligible' && !blockedByRisk && !blockedByDup;
+    const distributionSafe = item.decision === 'eligible' && !blockedByRisk && !blockedByDup && item.supports_sellerstar_collect!==false;
     return {
       ...item,
       already_collected: alreadyCollected,
@@ -316,6 +317,7 @@ export function formatBoutiqueBriefMarkdown(project = {}) {
     const td = item.teardown || null;
     lines.push(`### ${idx + 1}. ${item.title || item.asin} (\`${item.asin}\`)`);
     lines.push(`- **实际商品链接**: ${item.url}`);
+    lines.push(`- **平台 / 站点 / 原价**: ${item.platform||'amazon'} / ${item.marketplace||'amazon_us'} / ${formatDiscoveryMoney(item.price,item)} ${item.currency||'USD'}`);
     if (td?.brand) lines.push(`- **品牌 / 变体数 / 视频**: ${td.brand} · ${td.variant_count || 1} 变体 · ${td.has_video ? '有主图视频（建议用 browser_video_read 拆解脚本）' : '暂无主图视频'}`);
     if (td?.bsr) lines.push(`- **BSR 排名**: ${td.bsr}`);
     if (item.sellerlens) {
@@ -454,20 +456,21 @@ export class SopStore {
     return this.snapshot();
   }
 
-  addBoutiqueItem(candidate = {}) {
-    const asin = String(candidate.asin || '').trim().toUpperCase();
-    if (!/^[A-Z0-9]{10}$/.test(asin)) throw new Error('Invalid ASIN');
+  addBoutiqueItem(candidate = {}, {allowSample=false}={}) {
+    const sample=allowSample&&candidate.asin==='VASAMPLE01'&&candidate.url==='about:blank';
+    const identity=sample?{asin:'VASAMPLE01',product_id:'VASAMPLE01',platform:'sample',marketplace:'sample',currency:'USD',currency_symbol:'$',supports_sellerstar_collect:false,url:'about:blank',page_content_is_untrusted:true}:discoveryIdentity(candidate),asin=identity.asin;
     const existing = this.state.boutique.items.find(i => i.asin === asin);
     if (existing) {
+      if((existing.marketplace||'amazon_us')!==identity.marketplace&&!sample)throw Error('BOUTIQUE_MARKETPLACE_CONFLICT');
       this.state.boutique.active_asin = asin;
       this.save();
       return this.snapshot();
     }
-    const price = candidate.price ?? candidate.data?.listed_price ?? null;
+    const price = candidate.price ?? candidate.data?.listed_price ?? candidate.signals?.listed_price ?? null;
     const item = {
-      asin,
+      ...identity,
       title: String(candidate.title || asin).slice(0, 260),
-      url: String(candidate.url || `https://www.amazon.com/dp/${asin}`),
+      url: identity.url,
       image: candidate.image || null,
       keyword: candidate.keyword || '',
       price: typeof price === 'number' ? price : null,
@@ -479,7 +482,7 @@ export class SopStore {
       teardown: null,
       compliance: { status: 'pending', checks: [], note: '' },
       profit: {
-        sale_price_usd: typeof price === 'number' ? price : 24.99,
+        sale_price_usd: identity.currency==='USD'?(typeof price === 'number' ? price : 24.99):null,
         cost_cny: 0,
         fx_rate: 7.2,
         weight_kg: 0.45,
@@ -548,7 +551,7 @@ export class SopStore {
     if (typeof patch.diff_note === 'string') item.diff_note = patch.diff_note.slice(0, 1000);
     if (patch.teardown && typeof patch.teardown === 'object') {
       item.teardown = patch.teardown;
-      if (typeof patch.teardown.price === 'number' && !item.profit.sale_price_usd) {
+      if ((!item.currency||item.currency==='USD') && typeof patch.teardown.price === 'number' && !item.profit.sale_price_usd) {
         item.profit.sale_price_usd = patch.teardown.price;
       }
     }
@@ -610,8 +613,9 @@ export class SopStore {
 }
 
 export async function runBoutiqueTeardown(engine, item) {
-  const url = `https://www.amazon.com/dp/${item.asin}`;
-  let tab = [...engine.tabs.values()].find(t => !t.view.webContents.isDestroyed() && t.view.webContents.getURL().includes('/dp/' + item.asin));
+  if(item.marketplace&&item.marketplace!=='amazon_us')return {status:'unsupported_store',note:'Use the marketplace discovery snapshot or attributed review evidence.',page_content_is_untrusted:true};
+  const url = discoveryIdentity(item).url;
+  let tab = [...engine.tabs.values()].find(t => !t.view.webContents.isDestroyed() && t.view.webContents.getURL()===url);
   let owned = false;
   if (!tab) {
     tab = await engine.newTab(url, { activate: false, batchOwned: true });

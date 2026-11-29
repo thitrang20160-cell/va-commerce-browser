@@ -27,6 +27,7 @@ export function collectionCandidates(rows) {
   let overflow = 0;
   for (const raw of rows) {
     const value = typeof raw === 'string' ? raw : raw?.url;
+    if(raw?.supports_sellerstar_collect===false){rejected.push(String(value??'').slice(0,250));continue;}
     const parsed = amazonCandidate(value);
     if (!parsed) {
       rejected.push(String(value ?? '').slice(0, 250));
@@ -88,11 +89,11 @@ function amazonCardImage(card, anchor) {
 function amazonPageCandidates() {
   if (!amazonTarget(location.href)) return { status: 'unsupported_store', rows: [] };
   const body = document.body?.innerText?.slice(0, 900) ?? '';
-  if (document.querySelector('#captchacharacters, form[action*="validateCaptcha"]') ||
-      /robot check|captcha/i.test(document.title) || /enter the characters you see below|automated access/i.test(body)) {
+  if (document.querySelector('#captchacharacters, form[action*="validateCaptcha"], [data-verification], [data-testid*="captcha"]') ||
+      /robot check|captcha|security verification/i.test(document.title) || /enter the characters you see below|automated access|slide to verify/i.test(body)) {
     return { status: 'verification_required', rows: [] };
   }
-  if (/^\/ap\/signin/.test(location.pathname)) return { status: 'sign_in_required', rows: [] };
+  if (/^\/ap\/signin/.test(location.pathname)||/^sign in|^log in/i.test(document.title)||document.querySelector('[data-login-wall]')) return { status: 'sign_in_required', rows: [] };
   const current = amazonTarget(location.href);
   const title = document.querySelector('#productTitle')?.textContent?.trim();
   if (current.asin && title) {

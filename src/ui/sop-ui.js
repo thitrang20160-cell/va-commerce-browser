@@ -281,7 +281,7 @@ function bindSopStudio($, command) {
     if (active.image) { thumb.src = active.image; thumb.hidden = false; }
     else { thumb.hidden = true; }
     $('bt-active-title').textContent = active.title || active.asin;
-    $('bt-active-meta').textContent = `${active.asin}${active.price != null ? ' · $' + Number(active.price).toFixed(2) : ''}${active.rating != null ? ' · ★' + active.rating : ''}`;
+    $('bt-active-meta').textContent = `${active.marketplace||'amazon_us'} · ${active.asin}${active.price != null ? ' · ' + window.discoveryMoney(active.price,active) : ''}${active.rating != null ? ' · ★' + active.rating : ''}`+((active.currency&&active.currency!=='USD'&&!active.profit?.sale_price_usd)?(isEn()?' · Enter a USD planning price for economics; no automatic FX.':' · 利润模型需填写 USD 情景售价；未自动换汇。'):'');
     $('bt-open-url').onclick = () => command('new', { url: active.url });
 
     // Step 2: SellerLens Market Analysis (primary) + lightweight page reader

@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import { PluginHost } from '../plugin-host.js';
 import { createOssDiscoveryPlugin } from './oss-discovery.js';
+import {createAmazonEuJpPlugin} from './amazon-eu-jp.js';
+import {createTikTokShopDiscoveryPlugin} from './tiktok-shop-discovery.js';
+import {createTemuDiscoveryPlugin} from './temu-discovery.js';
 
 let defaultMode = 'oss';
 try {
@@ -24,6 +27,9 @@ export async function loadOptionalExtensionModule() {
 export async function createPluginHost({ mode = resolveMode(), extensionContext = {} } = {}) {
   const host = new PluginHost();
   host.register(createOssDiscoveryPlugin({ mode }));
+  host.register(createAmazonEuJpPlugin());
+  host.register(createTikTokShopDiscoveryPlugin());
+  host.register(createTemuDiscoveryPlugin());
   if (mode === 'internal') {
     const ext = await loadOptionalExtensionModule();
     ext?.registerInternalPlugins?.(host, extensionContext);

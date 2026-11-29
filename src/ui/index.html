@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.media-amazon.com https://*.ssl-images-amazon.com https://*.images-amazon.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.media-amazon.com https://*.ssl-images-amazon.com https://*.images-amazon.com https://tiktokcdn.com https://*.tiktokcdn.com https://tiktokcdn-us.com https://*.tiktokcdn-us.com https://tiktokcdn-eu.com https://*.tiktokcdn-eu.com https://ibyteimg.com https://*.ibyteimg.com https://ibytedtos.com https://*.ibytedtos.com https://byteimg.com https://*.byteimg.com https://kwcdn.com https://*.kwcdn.com https://temu.com https://*.temu.com">
   <title>VA Commerce Browser</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="workspace-shell.css">
@@ -136,6 +136,9 @@
           <span class="composer-badge" data-i18n="discoveryStudioTag">✦ AI Discovery Studio</span>
           <span class="composer-hint" data-i18n="discoveryStoreTag">Amazon US · Background Tab</span>
         </div>
+        <label class="discovery-market-label" for="discovery-marketplace" id="discovery-marketplace-label">目标站点 / 平台</label>
+        <select id="discovery-marketplace" aria-labelledby="discovery-marketplace-label"><option value="amazon_us">Amazon US · USD</option></select>
+        <small id="discovery-currency-note" class="hint"></small>
         <textarea id="discovery-intent" class="composer-input" rows="3" data-i18n-placeholder="discoveryIntentPlaceholder" placeholder="Describe the product, price band & fulfillment, e.g. silicone under sink mat, $15–35, FBA…"></textarea>
         <div class="preset-chips" id="discovery-presets">
           <button type="button" class="preset-chip" data-prompt="silicone under sink mat, $15-35, FBA" data-keyword="silicone under sink mat">Under Sink Mat $15–35</button>
@@ -436,7 +439,8 @@
 <div id="empty"><h2 data-i18n="emptyHeading">Start Browsing</h2><p data-i18n="emptyHint">Enter a URL above or open a new tab.</p></div>
 <div id="error" role="status" hidden></div>
 
-<script src="i18n-ui.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-autopilot-ui.js"></script><script src="milestone-3-ui.js"></script>
+<script src="i18n-ui.js"></script>
+<script src="discovery-format.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-autopilot-ui.js"></script><script src="milestone-3-ui.js"></script>
 <script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="milestone-4-ui.js"></script><script src="updater-ui.js"></script><script src="app.js"></script>
 </body>
 </html>

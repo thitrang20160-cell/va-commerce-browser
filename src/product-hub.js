@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {formatDiscoveryMoney} from './discovery-schema.js';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -59,17 +60,18 @@ export function validateMcpUrl(raw) {
 export function build1688AgentPrompt(item = {}) {
   const title = String(item.title || item.asin || '').trim();
   const asin = String(item.asin || '').trim();
-  const price = item.price != null ? `$${Number(item.price).toFixed(2)}` : '未知';
+  const price = item.price != null ? formatDiscoveryMoney(item.price,item) : '未知';
   const img = item.image || '';
   const kw = item.keyword || '';
   return [
-    `请使用 1688-product-find skill（或已连接的 1688 找货工具）帮我为以下亚马逊选品候选寻找 1688 源头同款工厂并比价（返回 TOP 3 报价、起订量、单件重量估算和 1688 详情链接）：`,
+    `请使用 1688-product-find skill（或已连接的 1688 找货工具）帮我为以下选品候选寻找 1688 源头同款工厂并比价（返回 TOP 3 报价、起订量、单件重量估算和 1688 详情链接）：`,
+    `- 平台 / 站点：${item.platform||'amazon'} / ${item.marketplace||'amazon_us'}`,
     `- ASIN：${asin || '未指定'}`,
     `- 标题：${title}`,
     kw ? `- 核心英文词：${kw}` : null,
-    `- 亚马逊售价：${price}`,
+    `- 商品原价（${item.currency||'USD'}，未自动换汇）：${price}`,
     img ? `- 参考主图 URL（优先以图找同款 compare --image）：${img}` : null,
-    item.url ? `- 亚马逊商品链接：${item.url}` : null,
+    item.url ? `- 商品链接：${item.url}` : null,
   ].filter(Boolean).join('\n');
 }
 
@@ -224,7 +226,7 @@ async function withMcpClient(cfg, fn, { timeoutMs = 45000 } = {}) {
   if (!url) throw new Error('尚未配置该产品的 MCP 服务地址。');
   const headers = {};
   if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
-  const client = new Client({ name: 'va-commerce-browser-hub', version: '1.0.0' }, { capabilities: {} });
+  const client = new Client({ name: 'va-commerce-browser-hub', version: '1.1.0' }, { capabilities: {} });
   const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers, redirect: 'error' } });
   const timer = setTimeout(() => { void client.close().catch(() => {}); }, timeoutMs);
   try {

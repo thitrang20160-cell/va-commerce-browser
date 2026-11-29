@@ -19,7 +19,7 @@
       dupBadge: '塞星已有',
       riskBadge: '⚠ 风险词',
       openMini: '直达 ↗',
-      copyAsin: '复制 ASIN',
+      copyAsin: '复制商品 ID',
       liveUrlLabel: '商品实际链接（点击直接打开）',
       copyUrl: '复制链接',
       priceLbl: '售价',
@@ -27,7 +27,7 @@
       ratingLbl: '评分 / 评价数',
       profitLbl: '单件贡献 / IP 风险',
       reasonsTitle: '评估依据与信号',
-      openLiveBtn: '进入亚马逊实际商品页 ↗',
+      openLiveBtn: '进入实际商品页 ↗',
       openLiveShort: '打开实际链接 ↗',
       addBoutique: '+ 加入精品立项',
       addedBoutique: '✓ 已入精品单',
@@ -75,7 +75,7 @@
       dupBadge: 'In Box',
       riskBadge: '⚠ Risk',
       openMini: 'Open ↗',
-      copyAsin: 'Copy ASIN',
+      copyAsin: 'Copy Product ID',
       liveUrlLabel: 'Live Product URL (click to open)',
       copyUrl: 'Copy URL',
       priceLbl: 'Listed Price',
@@ -83,7 +83,7 @@
       ratingLbl: 'Rating / Reviews',
       profitLbl: 'Unit Contrib / IP Risk',
       reasonsTitle: 'Scoring Reasons & Signals',
-      openLiveBtn: 'Open Live Amazon Product Page ↗',
+      openLiveBtn: 'Open Live Product Page ↗',
       openLiveShort: 'Open Live URL ↗',
       addBoutique: '+ Shortlist for Boutique',
       addedBoutique: '✓ Shortlisted',
@@ -124,7 +124,7 @@
   let justQueued = false;
   let lastRenderedMode = null;
   const selected = new Set();
-  const updateAutopilot = bindSopAutopilot($('gallery-autopilot'), (name,args)=>window.browserUI.command(name,args), ()=>({mode:'distribution',collection_mode:collectionMode}), rows=>{selected.clear();for(const r of rows)selected.add(r.asin);});
+  const updateAutopilot = bindSopAutopilot($('gallery-autopilot'), (name,args)=>window.browserUI.command(name,args), ()=>({mode:'distribution',collection_mode:collectionMode}), rows=>{selected.clear();for(const r of rows)if(window.discoveryCanCollect(r))selected.add(r.asin);});
 
   const t = (key, ...args) => {
     const dict = I18N[locale] || I18N.en;
@@ -133,7 +133,8 @@
   };
 
   const sopMode = () => payload?.sop?.mode || (payload?.sellerstar_enabled ? 'distribution' : 'boutique');
-  const boutiqueSet = () => new Set((payload?.sop?.boutique?.items || []).map(i => i.asin));
+  const itemKey=i=>(i.marketplace||'amazon_us')+':'+i.asin;
+  const boutiqueSet = () => new Set((payload?.sop?.boutique?.items || []).map(itemKey));
 
   function setFooter(text, kind = '') {
     const el = $('dm-footer-status');
@@ -185,7 +186,7 @@
   }
 
   async function toggleBoutique(item) {
-    const inList = boutiqueSet().has(item.asin);
+    const inList = boutiqueSet().has(itemKey(item));
     try {
       if (inList) {
         const sop = await cmd('sop-boutique-remove', { asin: item.asin });
@@ -195,6 +196,7 @@
         const sop = await cmd('sop-boutique-add', {
           item: {
             asin: item.asin,
+            platform:item.platform,marketplace:item.marketplace,currency:item.currency,product_id:item.product_id,
             title: item.title,
             url: item.url,
             image: item.image || null,
@@ -244,7 +246,7 @@
     dec.className = 'stage-decision ' + (item.decision === 'eligible' ? 'badge-ok' : 'badge-warn');
 
     $('d-title').textContent = item.title || item.asin;
-    $('d-asin').textContent = item.asin;
+    $('d-asin').textContent = (item.marketplace||'amazon_us')+' · '+item.asin;
     $('d-dup-chip').hidden = !item.already_collected;
     $('d-dup-chip').textContent = t('dupBadge');
 
@@ -270,20 +272,20 @@
       setFooter(t('copiedUrl'), 'ok');
     };
 
-    $('d-price').textContent = data.listed_price != null ? '$' + Number(data.listed_price).toFixed(2) : t('unknown');
+    $('d-price').textContent = data.listed_price != null ? window.discoveryMoney(data.listed_price,item) : t('unknown');
     $('d-demand').textContent = formatDemand(data);
     const ratingStr = data.rating != null ? '★ ' + data.rating : '—';
     const reviewsStr = data.reviews != null ? data.reviews.toLocaleString('en-US') : '—';
     $('d-rating').textContent = `${ratingStr} · ${reviewsStr}`;
 
     const riskText = data.risk === 'reviewed' ? t('riskReviewed') : data.risk === 'high' ? t('riskHigh') : t('riskUnknown');
-    const contribText = data.contribution != null ? '$' + Number(data.contribution).toFixed(2) : null;
+    const contribText = data.contribution != null ? window.discoveryMoney(data.contribution,item) : null;
     $('d-profit').textContent = contribText ? `${contribText} · ${riskText}` : riskText;
 
     const tagsEl = $('d-reasons');
     const allTags = [
       ...risks.map(r => ({ text: '⚠ ' + r.label, warn: true })),
-      ...(Array.isArray(item.reasons) ? item.reasons.map(r => ({ text: r, warn: /待核|缺少|不足|高于|低于|风险/.test(r) })) : []),
+      ...(Array.isArray(item.reasons) ? (locale==='en'?(item.reasons_en||item.reasons):item.reasons).map(r => ({ text: r, warn: /待核|缺少|不足|高于|低于|风险|evidence|missing|below|above|risk|differs/i.test(r) })) : []),
     ];
     tagsEl.replaceChildren(...allTags.map(entry => {
       const span = document.createElement('span');
@@ -296,7 +298,7 @@
     const isBoutique = modeNow === 'boutique';
     bBtn.hidden = !isBoutique;
     if (isBoutique) {
-      const added = boutiqueSet().has(item.asin);
+      const added = boutiqueSet().has(itemKey(item));
       bBtn.textContent = added ? t('addedBoutique') : t('addBoutique');
       bBtn.classList.toggle('is-added', added);
       bBtn.onclick = () => toggleBoutique(item);
@@ -311,7 +313,7 @@
   function updateFooterControls() {
     const modeNow = sopMode();
     const isDist = modeNow === 'distribution';
-    const canCollect = Boolean(payload?.sellerstar_enabled);
+    const canCollect = Boolean(payload?.sellerstar_enabled)&&itemsList().some(window.discoveryCanCollect);
     const boutiqueCount = (payload?.sop?.boutique?.items || []).length;
 
     $('m-boutique').className = 'sop-mode-btn' + (modeNow === 'boutique' ? ' active is-boutique' : '');
@@ -348,7 +350,7 @@
 
   function render() {
     updateAutopilot(payload);
-    $('gallery-autopilot').hidden = sopMode() !== 'distribution';
+    $('gallery-autopilot').hidden = sopMode() !== 'distribution'||!itemsList().every(window.discoveryCanCollect);
     if (!payload) return;
     document.documentElement.dataset.theme = payload.theme === 'light' ? 'light' : 'dark';
     if (payload.locale && I18N[payload.locale] && payload.locale !== locale) {
@@ -367,12 +369,13 @@
     const isDist = modeNow === 'distribution';
     const res = payload.result || {};
     const all = itemsList();
+    for(const id of selected)if(!all.some(i=>i.asin===id&&window.discoveryCanCollect(i)))selected.delete(id);
     const safeCount = all.filter(i => i.distribution_safe).length;
     const dupCount = all.filter(i => i.already_collected).length;
     const eligibleCount = all.filter(i => i.decision === 'eligible').length;
     const evidenceCount = all.length - eligibleCount;
 
-    $('dm-keyword-pill').textContent = res.plan?.keyword || 'Amazon US';
+    $('dm-keyword-pill').textContent = (res.marketplace||res.scope||'amazon_us')+' · '+(res.plan?.keyword||'');
     $('dm-summary').textContent = t('summary', res.observed_count ?? all.length, all.length, res.excluded_count ?? 0, isDist ? safeCount : null, isDist ? dupCount : 0);
     $('f-safe').hidden = !isDist;
     if (!isDist && filter === 'safe') setFilter('all');
@@ -383,10 +386,10 @@
 
     const visible = filteredItems();
     if (payload.focus_asin && visible.some(i => i.asin === payload.focus_asin)) {
-      activeAsin = payload.focus_asin;
+      activeAsin = itemKey(visible.find(i=>i.asin===payload.focus_asin));
       payload.focus_asin = null;
-    } else if (!visible.some(i => i.asin === activeAsin)) {
-      activeAsin = visible[0]?.asin ?? null;
+    } else if (!visible.some(i => itemKey(i) === activeAsin)) {
+      activeAsin = visible[0]?itemKey(visible[0]):null;
     }
 
     const grid = $('gallery-grid');
@@ -401,9 +404,9 @@
       const risks = Array.isArray(item.risk_flags) ? item.risk_flags : [];
       const card = document.createElement('article');
       card.className = 'product-card'
-        + (item.asin === activeAsin ? ' is-selected' : '')
+        + (itemKey(item) === activeAsin ? ' is-selected' : '')
         + (isDist && item.already_collected ? ' is-muted' : '');
-      card.onclick = () => { activeAsin = item.asin; render(); };
+      card.onclick = () => { activeAsin = itemKey(item); render(); };
 
       const thumbWrap = document.createElement('div');
       thumbWrap.className = 'card-thumb-wrap';
@@ -437,7 +440,7 @@
       thumbWrap.append(rank, badge);
 
       const safePoolReview = payload.autopilot?.gate?.code === 'final_confirmation';
-      if (isDist && (canCollect || safePoolReview)) {
+      if (isDist && (canCollect || safePoolReview) && window.discoveryCanCollect(item)) {
         const pickWrap = document.createElement('label');
         pickWrap.className = 'card-pick';
         pickWrap.onclick = e => e.stopPropagation();
@@ -456,7 +459,7 @@
       } else if (!isDist) {
         const pickBtn = document.createElement('button');
         pickBtn.type = 'button';
-        const added = bSet.has(item.asin);
+        const added = bSet.has(itemKey(item));
         pickBtn.className = 'card-boutique-pill' + (added ? ' is-added' : '');
         pickBtn.textContent = added ? t('cardAddedBoutique') : t('cardAddBoutique');
         pickBtn.onclick = e => { e.stopPropagation(); toggleBoutique(item); };
@@ -495,14 +498,14 @@
       info.className = 'card-info';
       const title = document.createElement('h3');
       title.className = 'card-title';
-      title.textContent = item.title || item.asin;
+      title.textContent = (item.marketplace||'amazon_us')+' · '+(item.title || item.asin);
       title.title = item.title || item.asin;
 
       const metrics = document.createElement('div');
       metrics.className = 'card-metrics';
       const price = document.createElement('span');
       price.className = 'card-price';
-      price.textContent = data.listed_price != null ? '$' + Number(data.listed_price).toFixed(2) : '—';
+      price.textContent = window.discoveryMoney(data.listed_price,item);
       metrics.append(price);
       if (data.demand != null) {
         const dem = document.createElement('span');
@@ -527,7 +530,7 @@
       return card;
     }));
 
-    const activeItem = visible.find(i => i.asin === activeAsin) || null;
+    const activeItem = visible.find(i => itemKey(i) === activeAsin) || null;
     renderDetail(activeItem);
     updateFooterControls();
   }
@@ -589,7 +592,7 @@
   $('btn-select-eligible').onclick = () => {
     selected.clear();
     for (const item of itemsList()) {
-      if (item.distribution_safe && item.safesell_verdict !== '命中风险') selected.add(item.asin);
+      if (window.discoveryCanCollect(item) && item.distribution_safe && item.safesell_verdict !== '命中风险') selected.add(item.asin);
     }
     render();
   };
@@ -624,7 +627,7 @@
   }
 
   $('btn-collect-selected').onclick = async () => {
-    const chosen = itemsList().filter(row => selected.has(row.asin));
+    const chosen = itemsList().filter(row => selected.has(row.asin)&&window.discoveryCanCollect(row));
     if (payload?.autopilot && !['completed','cancelled','failed'].includes(payload.autopilot.state)) {
       $('gallery-autopilot').scrollIntoView({block:'start'});
       setFooter(locale==='en'?'Confirm transfer in the Autopilot safety gate.':'请在自动驾驶安全闸门中确认推送。'); return;

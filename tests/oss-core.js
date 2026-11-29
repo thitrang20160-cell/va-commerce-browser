@@ -16,7 +16,7 @@ const mkTmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 test('OSS build defaults to oss mode and exposes zero private SellerStar tools', async () => {
   assert.equal(resolveMode(), 'oss');
   const host = await createPluginHost({ mode: 'oss' });
-  assert.deepEqual(host.ids(), ['oss-discovery']);
+  assert.deepEqual(host.ids(), ['oss-discovery','amazon-eu-jp','tiktok-shop-discovery','temu-discovery']);
   const names = definitionsForMode('oss', host).map(([n]) => n);
   assert.ok(names.includes('browser_snapshot'));
   assert.ok(names.includes('browser_video_read'));

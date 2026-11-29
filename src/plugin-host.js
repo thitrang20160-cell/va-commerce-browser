@@ -6,6 +6,7 @@ export class PluginHost {
     this.toolMap = new Map();
     this.ipcMap = new Map();
     this.unscopedTools = new Set();
+    this.providerMap = new Map();
   }
 
   register(plugin) {
@@ -15,7 +16,16 @@ export class PluginHost {
     if (this.plugins.some(p => p.id === plugin.id)) {
       throw new Error('Duplicate plugin id: ' + plugin.id);
     }
+    const providers=plugin.discoveryProviders??[];
+    const ids=new Set();
+    for(const p of providers){
+      if(!p||!/^\w{1,50}$/.test(p.id)||ids.has(p.id)||this.providerMap.has(p.id))throw Error('Duplicate or invalid discovery provider');
+      for(const key of ['buildSearchUrl','matchUrl','normalizeRows'])if(typeof p[key]!=='function')throw Error('Invalid discovery provider '+key);
+      if(!Array.isArray(p.hosts)||!p.hosts.length||p.hosts.some(h=>typeof h!=='string'||!/^[a-z0-9.-]+$/.test(h))||typeof p.extractExpression!=='string'||!p.worldName)throw Error('Invalid discovery provider contract');
+      ids.add(p.id);
+    }
     this.plugins.push(plugin);
+    for(const p of providers)this.providerMap.set(p.id,Object.freeze({...p,hosts:Object.freeze([...p.hosts])}));
     for (const tool of plugin.tools ?? []) {
       const [name, description, schema, mutation, handler, options = {}] = tool;
       if (this.toolMap.has(name)) throw new Error('Duplicate plugin tool: ' + name);
@@ -38,6 +48,10 @@ export class PluginHost {
   ids() {
     return this.plugins.map(p => p.id);
   }
+
+  discoveryProviders(){return [...this.providerMap.values()];}
+  getDiscoveryProvider(id){return this.providerMap.get(id)||null;}
+  matchDiscoveryProvider(url){return this.discoveryProviders().find(p=>p.matchUrl(url))||null;}
 
   enabledPanels() {
     const panels = [];
@@ -102,7 +116,7 @@ export class PluginHost {
         Object.assign(extra, plugin.describeState(engine) || {});
       }
     }
-    return extra;
+    return {...extra,discovery_providers:this.discoveryProviders().map(p=>Object.fromEntries(['id','platform','marketplace','label','label_en','currency','currency_symbol','hosts','supports_sellerstar_collect'].map(k=>[k,p[k]])))};
   }
 
   onEngineInit(engine) {

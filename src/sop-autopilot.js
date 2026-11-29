@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import {validDiscoveryId,discoveryIdentity} from './discovery-schema.js';
 
 const clone = value => structuredClone(value);
 const fault = code => Object.assign(new Error(code), { code });
@@ -61,9 +62,11 @@ export class SopAutopilot {
     if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100) throw fault('AUTOPILOT_ITEMS_INVALID');
     const seen = new Set();
     const items = input.items.map(i => {
-      if (!/^[A-Z0-9]{10}$/.test(i.asin || '') || seen.has(i.asin)) throw fault('AUTOPILOT_ASIN_INVALID'); seen.add(i.asin);
+      if (!validDiscoveryId(i.asin) || seen.has(i.asin)) throw fault('AUTOPILOT_ASIN_INVALID'); seen.add(i.asin);
+      if(input.mode==='distribution'&&(i.supports_sellerstar_collect===false||(i.marketplace&&i.marketplace!=='amazon_us')||/^(TT|TM)\d{3,32}$/.test(i.asin)))throw fault('AUTOPILOT_COLLECTION_UNSUPPORTED');
+      const identity=i.marketplace||/^(TT|TM)\d{3,32}$/.test(i.asin)?discoveryIdentity(i):{};
       // Only product inputs; never accept cached scan results or credentials as evidence.
-      return { asin: i.asin, title: String(i.title || '').slice(0,500), url: String(i.url || '').slice(0,1000),
+      return { ...identity,asin: i.asin, title: String(i.title || '').slice(0,500), url: identity.url||String(i.url || '').slice(0,1000),
         image: String(i.image || '').slice(0,2000), keyword: String(i.keyword || '').slice(0,300), category: String(i.category || '').slice(0,120),
         price: Number.isFinite(i.price)?i.price:null, rating:Number.isFinite(i.rating)?i.rating:null, reviews:Number.isFinite(i.reviews)?i.reviews:null,
         brand: String(i.brand || '').slice(0,200), decision: i.decision || 'eligible', diff_note: String(i.diff_note || '').slice(0,1000) };

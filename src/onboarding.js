@@ -11,7 +11,7 @@ export class OnboardingStore {
   loadSample(sop){
     const asin='VASAMPLE01',items=sop.state.boutique.items,existing=items.find(i=>i.asin===asin);
     if(existing&&!existing.is_sample)throw Error('SAMPLE_ID_COLLISION');if(!existing&&items.length>=20)throw Error('SAMPLE_POOL_FULL');
-    if(!existing){sop.addBoutiqueItem({asin,title:'DEMO · Modular organizer / 脱敏样板收纳盘',price:29.99,url:'about:blank'});const item=sop.state.boutique.items.find(i=>i.asin===asin);
+    if(!existing){sop.addBoutiqueItem({asin,title:'DEMO · Modular organizer / 脱敏样板收纳盘',price:29.99,url:'about:blank'},{allowSample:true});const item=sop.state.boutique.items.find(i=>i.asin===asin);
       Object.assign(item,{is_sample:true,keyword:'DEMO only / 仅演示',sellerlens:{composite_score:78,tier:'A',ai_verdict:'WAIT',ai_headline:'Demo values only · 示例数值'},teardown:{pain_points:{themes:[{key:'thin'},{key:'clean'}]}},compliance:{status:'pending',note:'Sample only; no real compliance checks performed.'},diff_note:'DEMO: all six steps are available; no paid requests have run.',profit:{...item.profit,cost_cny:18},sourcing_supplier:'DEMO factory (fictional)',sourcing_url:'',stage:'screening'});sop.save();}
     const sample=items.find(i=>i.asin===asin);if(!sample.model_draft)sample.model_draft=generateModelDraft(inferDraftSpec(sample),path.join(this.dataDir,'sample-drafts'));
     sop.selectBoutiqueItem(asin);sop.setMode('boutique');this.update({sample_loaded:true});return sop.snapshot();
