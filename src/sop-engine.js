@@ -1,6 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { designRecheckMarkdown } from './cad-review.js';
+import { estimateAmazonFbaFee, normalizeSourcingQuote } from './sourcing-quote.js';
+import { buildDifferentiationMatrix, normalizeDifferentiationMatrix, differentiationHash, differentiationMarkdown } from './differentiation.js';
+import { applyDifferentiationDeltas, inferDraftSpec } from './cad-draft-engine.js';
+export { buildDifferentiationMatrix } from './differentiation.js';
+
+export const BOUTIQUE_STAGES = ['screening','ip_cleared','draft_ready','sampling','approved','rejected'];
+export function boutiqueIpState(item={}) {
+  const r=item.ip_report, dims=Object.values(r?.dims||{});
+  if(!r || !dims.length || r.scanned===false || ['trademark_text','design_patent','copyright','trademark_vision'].some(k=>r.dims?.[k]?.scanned!==true) || dims.some(d=>d.scanned!==true))return 'unscanned';
+  if(item.compliance?.status==='rejected'||r.compliance_status==='rejected'||r.hits?.some(h=>h.isTro)||(r.refs||[]).some(p=>/design|外观/.test(p.dim||'')&&Number(p.similarity)>=.78))return 'risk';
+  return item.compliance?.status==='passed' && (!r.compliance_status||r.compliance_status==='passed')?'clear':'review';
+}
+function inferredStage(item) {
+  if(item.compliance?.status==='rejected')return 'rejected';
+  if(item.model_draft&&!item.model_stale&&boutiqueIpState(item)==='clear')return 'draft_ready';
+  return boutiqueIpState(item)==='clear'?'ip_cleared':'screening';
+}
+export function resolvedBoutiqueProfit(item={}) {
+  const profit={...(item.profit||{sale_price_usd:item.price})};
+  if(profit.fba_fee_mode==='estimate') {
+    const estimate=estimateAmazonFbaFee({fba_tier:item.model_draft?.dfm?.fba_tier,weight_kg:profit.weight_kg,package_dims_cm:item.sourcing_quote?.package_dims_cm});
+    if(estimate.fee_usd!==null)profit.fba_fee_usd=estimate.fee_usd;
+  }return profit;
+}
 
 export const DEFAULT_BRAND_BLOCKLIST = [
   'apple', 'iphone', 'ipad', 'airpods', 'nike', 'adidas', 'disney', 'marvel', 'lego',
@@ -277,7 +301,7 @@ export function formatBoutiqueBriefMarkdown(project = {}) {
   const ipLabel = s => s === 'passed' ? '✅ 已通过' : s === 'rejected' ? '❌ 驳回' : '⏳ 待核查';
 
   items.forEach((item, idx) => {
-    const p = calculateBoutiqueProfit(item.profit || { sale_price_usd: item.price });
+    const p = calculateBoutiqueProfit(resolvedBoutiqueProfit(item));
     const title = String(item.title || item.asin).replace(/\|/g, ' ').slice(0, 56);
     const price = p.sale_price_usd > 0 ? `$${p.sale_price_usd.toFixed(2)}` : '—';
     const cost = p.cost_cny > 0 ? `¥${p.cost_cny.toFixed(1)}` : '待填';
@@ -288,7 +312,7 @@ export function formatBoutiqueBriefMarkdown(project = {}) {
 
   lines.push('', '## 二、逐款深度拆解与差异化方案', '');
   items.forEach((item, idx) => {
-    const p = calculateBoutiqueProfit(item.profit || { sale_price_usd: item.price });
+    const p = calculateBoutiqueProfit(resolvedBoutiqueProfit(item));
     const td = item.teardown || null;
     lines.push(`### ${idx + 1}. ${item.title || item.asin} (\`${item.asin}\`)`);
     lines.push(`- **实际商品链接**: ${item.url}`);
@@ -329,6 +353,9 @@ export function formatBoutiqueBriefMarkdown(project = {}) {
       for (const b of td.bullets.slice(0, 5)) lines.push(`  - ${b}`);
     }
     if (item.diff_note) lines.push(`- **我方差异化改造思路**: ${item.diff_note}`);
+    if (item.sourcing_quote) lines.push(`- **1688 报价凭据**: ${JSON.stringify(item.sourcing_quote)}`);
+    if (item.profit?.fba_fee_mode==='estimate') lines.push(`- **FBA**: Planning estimate / 估算值，可手动覆写。以 Amazon 账户实测费率为准。`);
+    if (buildDifferentiationMatrix(item).length) lines.push('', differentiationMarkdown(buildDifferentiationMatrix(item)));
     lines.push('');
   });
 
@@ -373,7 +400,7 @@ export class SopStore {
         },
         boutique: {
           active_asin: saved.boutique?.active_asin || saved.boutique?.items?.[0]?.asin || null,
-          items: Array.isArray(saved.boutique?.items) ? saved.boutique.items.slice(0, 20) : [],
+          items: Array.isArray(saved.boutique?.items) ? saved.boutique.items.slice(0, 20).map(i=>({...i,stage:BOUTIQUE_STAGES.includes(i.stage)?i.stage:inferredStage(i),archived:i.archived===true})) : [],
         },
       };
     } catch {
@@ -396,7 +423,10 @@ export class SopStore {
         active_asin: this.state.boutique.active_asin,
         items: this.state.boutique.items.map(item => ({
           ...item,
-          profit_calc: calculateBoutiqueProfit(item.profit || { sale_price_usd: item.price }),
+          stage:item.stage||inferredStage(item),archived:item.archived===true,
+          review_ip_state:boutiqueIpState(item),diff_matrix:buildDifferentiationMatrix(item),
+          fba_estimate:estimateAmazonFbaFee({fba_tier:item.model_draft?.dfm?.fba_tier,weight_kg:item.profit?.weight_kg,package_dims_cm:item.sourcing_quote?.package_dims_cm}),
+          profit_calc: calculateBoutiqueProfit(resolvedBoutiqueProfit(item)),
         })),
       },
     };
@@ -445,6 +475,7 @@ export class SopStore {
       reviews: candidate.reviews ?? candidate.data?.reviews ?? null,
       demand: candidate.demand ?? candidate.data?.demand ?? null,
       added_at: new Date().toISOString(),
+      stage:'screening',archived:false,
       teardown: null,
       compliance: { status: 'pending', checks: [], note: '' },
       profit: {
@@ -454,6 +485,7 @@ export class SopStore {
         weight_kg: 0.45,
         shipping_per_kg_cny: 45,
         fba_fee_usd: 5.2,
+        fba_fee_mode: 'estimate',
         referral_pct: 15,
         acos_pct: 15,
         return_pct: 4,
@@ -492,6 +524,14 @@ export class SopStore {
     const target = String(asin || '').trim().toUpperCase();
     const item = this.state.boutique.items.find(i => i.asin === target);
     if (!item) throw new Error('Boutique item not found: ' + target);
+    // Validate controlled fields before applying any part of a patch.
+    const matrix=patch.diff_matrix!==undefined?normalizeDifferentiationMatrix(patch.diff_matrix):null;
+    if(patch.stage!==undefined) {
+      if(!BOUTIQUE_STAGES.includes(patch.stage))throw Error('INVALID_BOUTIQUE_STAGE');
+      const proposed={...item,...patch};
+      if(['ip_cleared','draft_ready','sampling','approved'].includes(patch.stage)&&boutiqueIpState(proposed)!=='clear')throw Error('IP_EVIDENCE_REQUIRED');
+      if(['draft_ready','sampling','approved'].includes(patch.stage)&&(!proposed.model_draft||proposed.model_stale))throw Error('CURRENT_DRAFT_REQUIRED');
+    }
     if (patch.compliance && typeof patch.compliance === 'object') {
       item.compliance = {
         status: ['pending', 'passed', 'rejected'].includes(patch.compliance.status) ? patch.compliance.status : item.compliance.status,
@@ -501,6 +541,7 @@ export class SopStore {
     }
     if (patch.profit && typeof patch.profit === 'object') {
       item.profit = { ...item.profit, ...patch.profit };
+      if(patch.profit.fba_fee_usd!==undefined && patch.profit.fba_fee_mode===undefined)item.profit.fba_fee_mode='manual';
     }
     if (typeof patch.sourcing_url === 'string') item.sourcing_url = patch.sourcing_url.slice(0, 500);
     if (typeof patch.sourcing_supplier === 'string') item.sourcing_supplier = patch.sourcing_supplier.slice(0, 140);
@@ -522,9 +563,37 @@ export class SopStore {
     }
     if (patch.model_draft && typeof patch.model_draft === 'object') {
       item.model_draft = patch.model_draft;
+      item.model_stale=false;
     }
+    if(matrix)item.diff_matrix=matrix;
+    if(patch.stage!==undefined)item.stage=patch.stage;
+    if(typeof patch.archived==='boolean')item.archived=patch.archived;
+    if(['ip_cleared','draft_ready','sampling','approved'].includes(item.stage)&&boutiqueIpState(item)!=='clear')item.stage=inferredStage(item);
     this.save();
     return this.snapshot();
+  }
+
+  applySourcingQuote(asin,raw) {
+    const quote=normalizeSourcingQuote(raw);if(quote.status!=='ok')return {status:quote.status};
+    const item=this.state.boutique.items.find(i=>i.asin===asin);if(!item)throw Error('Boutique item not found');
+    item.sourcing_quote=quote;
+    if(quote.source_url)item.sourcing_url=quote.source_url;
+    if(quote.supplier_name)item.sourcing_supplier=quote.supplier_name;
+    if(quote.cost_cny!==null)item.profit.cost_cny=quote.cost_cny;
+    if(quote.weight_kg!==null)item.profit.weight_kg=quote.weight_kg;
+    this.save();return {status:'ok',quote,sop:this.snapshot()};
+  }
+  applyDifferentiation(asin,baseSpec) {
+    const item=this.state.boutique.items.find(i=>i.asin===asin);if(!item)throw Error('Boutique item not found');
+    const matrix=buildDifferentiationMatrix(item),hash=differentiationHash(matrix),normalizedBase=baseSpec?applyDifferentiationDeltas(baseSpec,[]):null;
+    if(item.diff_application?.hash===hash && (!normalizedBase || JSON.stringify(normalizedBase)===JSON.stringify(item.cad_spec)))return {spec:item.cad_spec,sop:this.snapshot(),reused:true};
+    const unchanged=normalizedBase&&JSON.stringify(normalizedBase)===JSON.stringify(item.cad_spec);
+    const base=(unchanged?item.diff_application?.base_spec:normalizedBase)||item.diff_application?.base_spec||item.cad_spec||item.model_draft?.spec||inferDraftSpec(item);
+    const spec=applyDifferentiationDeltas(base,matrix);
+    item.diff_matrix=matrix;item.cad_spec=spec;item.diff_application={hash,base_spec:base};
+    if(item.model_draft)item.model_stale=true;
+    if(['draft_ready','sampling','approved'].includes(item.stage))item.stage=boutiqueIpState(item)==='clear'?'ip_cleared':'screening';
+    this.save();return {spec,sop:this.snapshot()};
   }
 
   exportBrief(outDir) {

@@ -1,5 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeDifferentiationMatrix, differentiationMarkdown } from './differentiation.js';
+
+export function applyDifferentiationDeltas(base={},rows=[]) {
+  const spec=normalizeDraftSpec(base);
+  for(const row of normalizeDifferentiationMatrix(rows))for(const [k,v]of Object.entries(row.cad_param_delta))spec[k]+=v;
+  return normalizeDraftSpec(spec);
+}
 
 export const CAD_MATERIALS = {
   food_grade_silicone: { id: 'food_grade_silicone', name: '食品级硅胶 (Shore 60A)', nameEn: 'Food-Grade Silicone (60A)', density: 1.15, cnyPerKg: 28, minWallMm: 1.8, minDraftDeg: 1.5, process: '模压成型 (Compression Molding)' },
@@ -613,11 +620,13 @@ export function buildFactoryRfqText(spec, dfm) {
     spec.diff_note ? `差异化定制要求：${spec.diff_note}` : null,
     `附件已随包提供：3D 实体草稿 (.STEP) + 3D 打印手板 (.STL) + 2D 尺寸图 (.DXF) + CadQuery 参数脚本 (.py)。`,
     `请工厂报价：① 3D 打印/手板费与交期 ② 正式开模费（含 DFM 分型面/缩水率评审）③ 500/1000/3000 件阶梯单价（含彩盒包装）。`,
+    ...(spec.diff_matrix?.length?[differentiationMarkdown(spec.diff_matrix)]:[]),
   ].filter(Boolean).join('\n');
 }
 
 export function generateModelDraft(rawInput = {}, outRootDir) {
   const spec = normalizeDraftSpec(rawInput);
+  spec.diff_matrix=normalizeDifferentiationMatrix(rawInput.diff_matrix||[]);
   const solids = buildPartSolids(spec);
   const dfm = runDfmCheck(spec, solids);
 

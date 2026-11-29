@@ -1,4 +1,4 @@
-# VA 电商AI浏览器 · VA Commerce Browser (`v0.12.0`)
+# VA 电商AI浏览器 · VA Commerce Browser (`v0.13.0`)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org/)
@@ -199,3 +199,7 @@ If VA Commerce Browser saves your agents tokens or stops headless browsers from 
 ### v0.12.0 SOP Autopilot
 
 Run selected boutique steps, or screen a distribution batch into a human-confirmed safe pool. Durable checkpoints, per-operation SHA256 receipts, score/risk/budget/transfer gates, explicit restart resume. No new standard MCP tools. See [Milestone 2 acceptance](docs/MILESTONE_2_ACCEPTANCE.md) for setup, boundaries and reproducible isolated checks.
+
+### v0.13.0 Boutique project review
+
+Read MOQ, CNY price tiers, packed weight/dimensions and supplier evidence from the current sourcing detail page; challenges pause for manual completion. Editable review-driven CAD deltas feed model inputs and RFQ/briefs. A separate project board provides stage review, search, archive and offline HTML/A4 PDF reports with a price/ACOS sensitivity grid. FBA fees are transparent planning estimates with manual overrides. No additional standard MCP tools, real paid scans or listing writes are required. See [Milestone 3 acceptance](docs/MILESTONE_3_ACCEPTANCE.md).

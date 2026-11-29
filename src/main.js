@@ -1,7 +1,8 @@
 import { app, BrowserWindow, clipboard, ipcMain, nativeImage, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 import packageInfo from '../package.json' with { type: 'json' };
 import { BrowserEngine, installEditMenu } from './engine.js';
@@ -19,6 +20,9 @@ import { SopAutopilot } from './sop-autopilot.js';
 import { createSopAutopilotAdapter } from './sop-autopilot-adapter.js';
 import { CadReviewService } from './cad-review.js';
 import { createSafeSellDesignProvider } from './product-hub.js';
+import { extractSourcingQuoteDocument, sourcingPageKind } from './sourcing-quote.js';
+import { exportBoutiqueReview } from './report-exporter.js';
+import { buildDifferentiationMatrix } from './differentiation.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.dirname(here);
@@ -55,6 +59,7 @@ let engine;
 let service;
 let relay;
 let cadReview;
+let boutiqueBoard;
 const depManager = new DependencyManager(dataDir);
 const runtimePath = path.join(dataDir, 'runtime.json');
 
@@ -170,6 +175,30 @@ function pushDiscoveryModalState() {
   }
 }
 
+function boardState() { return {locale:engine.locale,theme:engine.theme,sop:engine.sop.snapshot()}; }
+function openBoutiqueBoard() {
+  if(boutiqueBoard&&!boutiqueBoard.isDestroyed()){boutiqueBoard.show();boutiqueBoard.focus();return {open:true};}
+  boutiqueBoard=new BrowserWindow({parent:window,width:1180,height:800,minWidth:650,minHeight:500,show:false,autoHideMenuBar:true,backgroundColor:engine.theme==='light'?'#f7f6f3':'#252523',
+    webPreferences:{preload:path.join(here,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  boutiqueBoard.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  boutiqueBoard.webContents.on('will-navigate',event=>event.preventDefault());
+  boutiqueBoard.once('ready-to-show',()=>boutiqueBoard?.show());
+  boutiqueBoard.on('closed',()=>{boutiqueBoard=null;});
+  void boutiqueBoard.loadFile(path.join(here,'ui','boutique-board.html'));return {open:true};
+}
+
+async function renderReviewPdf(file) {
+  const reportSession=session.fromPartition('review-'+randomUUID());
+  reportSession.setPermissionRequestHandler((_wc,_p,cb)=>cb(false));
+  const allowed=pathToFileURL(file).href;
+  reportSession.webRequest.onBeforeRequest((details,callback)=>callback({cancel:details.url!==allowed&&!details.url.startsWith('data:')}));
+  const renderer=new BrowserWindow({show:false,width:794,height:1123,webPreferences:{session:reportSession,javascript:false,contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  renderer.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  renderer.webContents.on('will-navigate',event=>event.preventDefault());
+  try {await renderer.loadFile(file);return await renderer.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true});}
+  finally{renderer.destroy();}
+}
+
 function openDiscoveryModal(result, focusAsin = null) {
   if (!window || window.isDestroyed()) return { open: false };
   if (result) lastDiscoveryData = result;
@@ -266,6 +295,7 @@ app.whenReady().then(async () => {
 
   engine = new BrowserEngine(window, dataDir, state => {
     if (!window.isDestroyed()) window.webContents.send('browser-state', state);
+    if(boutiqueBoard&&!boutiqueBoard.isDestroyed())boutiqueBoard.webContents.send('browser-state',boardState());
   }, { mode, locale, theme, plugins, sellerStar: extensionContext.sellerStar ?? null });
 
   window.on('resize', () => engine.layout());
@@ -312,6 +342,7 @@ app.whenReady().then(async () => {
     'sop-batch-ip-check',
     'sop-ip-check',
   ]);
+  const BOARD_COMMANDS=new Set(['boutique-board-data','boutique-board-update','boutique-board-select','boutique-board-close','sop-boutique-export-html','sop-boutique-export-pdf']);
 
   ipcMain.handle('browser-ui', async (event, command, payload = {}) => {
     const isMainSender = event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame;
@@ -319,8 +350,9 @@ app.whenReady().then(async () => {
       event.sender === mcpModal.webContents && event.senderFrame === mcpModal.webContents.mainFrame);
     const isDiscoveryModalSender = Boolean(discoveryModal && !discoveryModal.isDestroyed() &&
       event.sender === discoveryModal.webContents && event.senderFrame === discoveryModal.webContents.mainFrame);
+    const isBoardSender=Boolean(boutiqueBoard&&!boutiqueBoard.isDestroyed()&&event.sender===boutiqueBoard.webContents&&event.senderFrame===boutiqueBoard.webContents.mainFrame);
     if (!isMainSender && !(isModalSender && MODAL_ALLOWED_COMMANDS.has(command)) &&
-        !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command))) {
+        !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command)) && !(isBoardSender&&BOARD_COMMANDS.has(command))) {
       throw new Error('Invalid UI sender');
     }
 
@@ -328,6 +360,26 @@ app.whenReady().then(async () => {
   });
 
   async function executeUi(command, payload = {}) {
+    if(command==='boutique-board-open')return openBoutiqueBoard();
+    if(command==='boutique-board-data')return boardState();
+    if(command==='boutique-board-close'){boutiqueBoard?.close();return {closed:true};}
+    if(command==='boutique-board-update'){
+      const patch={...(payload.stage!==undefined?{stage:payload.stage}:{}),...(typeof payload.archived==='boolean'?{archived:payload.archived}:{})};
+      const sop=engine.sop.updateBoutiqueItem(payload.asin,patch);engine.emit();return {sop};
+    }
+    if(command==='boutique-board-select'){
+      engine.sop.selectBoutiqueItem(payload.asin);engine.sop.setMode('boutique');engine.emit();
+      window.webContents.send('browser-state',{...engine.state(),_focus_view:'boutique'});boutiqueBoard?.hide();window.show();window.focus();return {ok:true};
+    }
+    if(command==='sop-boutique-export-html'||command==='sop-boutique-export-pdf'){
+      const item=engine.sop.snapshot().boutique.items.find(i=>i.asin===payload.asin);if(!item)throw Error('BOUTIQUE_ITEM_REQUIRED');
+      return exportBoutiqueReview(item,{outputDir:path.join(downloadDir||dataDir,'VA-Reviews'),exportRoot:downloadDir||dataDir,roots:[downloadDir||dataDir,dataDir],format:command.endsWith('-pdf')?'pdf':'html',locale:engine.locale,renderPdf:renderReviewPdf});
+    }
+    if(command==='sop-diff-build'){
+      const item=engine.sop.state.boutique.items.find(i=>i.asin===payload.asin);if(!item)throw Error('BOUTIQUE_ITEM_REQUIRED');
+      const sop=engine.sop.updateBoutiqueItem(item.asin,{diff_matrix:buildDifferentiationMatrix(item)});engine.emit();return {sop};
+    }
+    if(command==='sop-diff-apply') {const result=engine.sop.applyDifferentiation(payload.asin,payload.spec);engine.emit();return result;}
     if (command === 'sellerstar-batch-start' && engine.autopilot?.status() && !['completed','cancelled','failed'].includes(engine.autopilot.status().state)) throw new Error('AUTOPILOT_FINAL_CONFIRMATION_REQUIRED');
     if (command === 'sop-autopilot-status') return engine.autopilot.status();
     if (command === 'sop-autopilot-control') return engine.autopilot.control(payload);
@@ -439,24 +491,12 @@ app.whenReady().then(async () => {
       const tab = engine.tabs.get(engine.active);
       if (!tab) return { status: 'no_tab' };
       const url = tab.view.webContents.getURL();
-      if (!/1688\.com/i.test(url)) return { status: 'not_1688' };
-      if (typeof engine.readProductPreview !== 'function') return { status: 'unsupported' };
-      const preview = await engine.readProductPreview(tab, { detail: true });
-      if (preview?.status !== 'ok' || !preview.product) return { status: preview?.status || 'unavailable' };
-      const prod = preview.product;
-      const priceCny = Number(prod.offer?.amount || prod.offer?.price_candidate || 0);
-      const weightKg = Number(prod.weight_kg || 0);
-      const patch = {
-        sourcing_url: prod.url || url,
-        sourcing_supplier: prod.supplier || prod.brand || '',
-        profit: {
-          ...(priceCny > 0 ? { cost_cny: priceCny } : {}),
-          ...(weightKg > 0 ? { weight_kg: weightKg } : {}),
-        },
-      };
-      const sop = engine.sop.updateBoutiqueItem(targetAsin, patch);
+      if (!sourcingPageKind(url,extensionContext.sourcingOrigins||[])) return { status: 'not_1688' };
+      const raw=await engine.evaluateProductDocument(tab,`(${extractSourcingQuoteDocument.toString()})()`,{worldName:'vamoon-sourcing-quote'});
+      if(tab.view.webContents.getURL()!==url)return {status:'page_changed'};
+      const result=engine.sop.applySourcingQuote(targetAsin,raw);
       engine.emit();
-      return { status: 'ok', price_cny: priceCny, supplier: patch.sourcing_supplier, sop };
+      return result;
     }
     if (command === 'sop-boutique-export-brief') {
       return engine.sop.exportBrief(downloadDir || dataDir);
@@ -660,7 +700,7 @@ app.whenReady().then(async () => {
     if (command === 'sop-cad-infer') {
       const targetAsin = String(payload?.asin || '').trim().toUpperCase();
       const item = engine.sop.state.boutique.items.find(i => i.asin === targetAsin) || payload || {};
-      return inferDraftSpec(item);
+      return item.cad_spec || inferDraftSpec(item);
     }
     if (command === 'sop-cad-generate') {
       const targetAsin = String(payload?.asin || '').trim().toUpperCase();
@@ -669,10 +709,12 @@ app.whenReady().then(async () => {
       const baseSpec = item ? inferDraftSpec(item) : {};
       const mergedSpec = {
         ...baseSpec,
+        ...(item?.cad_spec||{}),
         ...(payload?.spec || {}),
         asin: targetAsin || payload?.spec?.asin || baseSpec.asin || '',
         title: item?.title || payload?.spec?.title || baseSpec.title || '',
         diff_note: item?.diff_note || payload?.spec?.diff_note || baseSpec.diff_note || '',
+        diff_matrix:item?buildDifferentiationMatrix(item):[],
       };
 
       // If customer explicitly requested CadQuery OCCT precision kernel and it is missing,

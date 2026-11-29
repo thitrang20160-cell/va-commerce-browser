@@ -1,5 +1,6 @@
 function bindSopStudio($, command) {
   let state = null;
+  const updateM3=bindMilestone3Studio($);
   const updateAutopilot = bindSopAutopilot($('sop-autopilot'), (name,payload)=>window.browserUI.command(name,payload), ()=>({mode:'boutique',asin:state?.sop?.boutique?.active_asin}));
   let busyTeardown = false;
   let busySafeSell = false;
@@ -715,13 +716,14 @@ function bindSopStudio($, command) {
     for (const field of fields) {
       const input = document.querySelector(`#bt-profit-grid input[data-pfield="${field}"]`);
       if (!input) continue;
-      if (document.activeElement !== input) input.value = profit[field] ?? '';
+      if (document.activeElement !== input) input.value = (field==='fba_fee_usd'?calc.fba_fee_usd:profit[field]) ?? '';
       input.oninput = () => {
         const nextProfit = { ...profit };
         for (const f of fields) {
           const el = document.querySelector(`#bt-profit-grid input[data-pfield="${f}"]`);
           if (el && el.value !== '') nextProfit[f] = Number(el.value);
         }
+        if(field==='fba_fee_usd')nextProfit.fba_fee_mode='manual';
         scheduleBoutiquePatch(active.asin, { profit: nextProfit });
       };
     }
@@ -791,6 +793,7 @@ function bindSopStudio($, command) {
 
   return function updateSop(nextState) {
     state = nextState;
+    updateM3(nextState);
     if ($('sop-autopilot')) $('sop-autopilot').hidden = nextState?.sop?.mode !== 'boutique' && !nextState?.autopilot;
     updateAutopilot(nextState);
     const cur = sop();

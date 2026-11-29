@@ -213,6 +213,7 @@
           <h2>💎 Boutique Hub (<span id="boutique-count">0</span>)</h2>
           <div class="bt-src-btns">
             <button id="bt-focus-toggle" type="button" class="mini-pill-btn">展开全部</button>
+            <button id="bt-board-open" type="button" class="mini-pill-btn">📋 立项看板</button>
             <button id="bt-open-hub" type="button" class="mini-pill-btn">MCP Hub</button>
             <button id="boutique-export-btn" type="button" class="mini-pill-btn mini-pill-accent" disabled>Brief .md</button>
           </div>
@@ -318,6 +319,7 @@
               </div>
             </div>
             <button id="bt-run-cad" type="button" class="btn-cta-soft bt-full-btn">📐 Generate Model Draft (STEP/STL/DXF)</button>
+            <p id="bt-model-stale" class="status-note"></p>
             <div id="bt-cad-result" class="hub-res-box" hidden>
               <div class="cad-preview-toolbar" role="group" aria-label="CAD preview">
                 <button id="cad-view-blueprint" type="button">蓝图</button><button id="cad-view-3d" type="button">3D 预览</button><button id="cad-export-png" type="button">导出 PNG</button>
@@ -358,6 +360,10 @@
               <button id="bt-handoff-1688" type="button" class="btn-cta-soft">🏭 Run 1688 MCP / Handoff</button>
               <button id="bt-copy-1688-agent" type="button" class="btn-ghost">📋 Copy 1688 Skill Prompt</button>
             </div>
+            <button id="bt-read-quote" type="button" class="btn-ghost bt-full-btn">读取当前 1688 报价</button>
+            <p id="bt-quote-summary" class="status-note"></p>
+            <label class="mini-label"><span id="bt-fba-label">FBA 费用来源</span><select id="bt-fba-mode"><option value="estimate">参考估算（可覆写）</option><option value="manual">手动实测费率</option></select></label>
+            <p id="bt-fba-estimate" class="status-note"></p>
             <div id="bt-1688-handoff-note" class="hub-res-text" hidden></div>
             <details class="bt-bullets-drawer">
               <summary>Profit Quick Calculator</summary>
@@ -380,6 +386,11 @@
           <div id="bt-step-5">
             <label class="mini-label" for="bt-diff-note">⑤ Differentiation Plan</label>
             <textarea id="bt-diff-note" rows="2" placeholder="Material upgrade, packaging, bundle accessory…"></textarea>
+            <button id="bt-diff-build" type="button" class="mini-link-btn">生成改款矩阵</button>
+            <details id="bt-diff-editor" class="bt-bullets-drawer"><summary id="bt-diff-summary">差异化改款矩阵 · 可编辑</summary>
+              <div id="bt-diff-rows"></div><div class="diff-actions"><button id="bt-diff-add" type="button">添加条目</button><button id="bt-diff-save" type="button">保存矩阵</button><button id="bt-diff-apply" type="button">应用改款参数到模型草稿</button></div>
+            </details>
+            <p id="bt-m3-message" class="status-note" role="status"></p>
           </div>
           <p id="bt-status-msg" class="status-note" role="status"></p>
         </div>
@@ -424,6 +435,7 @@
 
 <div id="empty"><h2 data-i18n="emptyHeading">Start Browsing</h2><p data-i18n="emptyHint">Enter a URL above or open a new tab.</p></div>
 <div id="error" role="status" hidden></div>
-<script src="i18n-ui.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-autopilot-ui.js"></script><script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="app.js"></script>
+<script src="i18n-ui.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-autopilot-ui.js"></script><script src="milestone-3-ui.js"></script>
+<script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="app.js"></script>
 </body>
 </html>

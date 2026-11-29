@@ -15,8 +15,11 @@ test('Desktop MCP reads two background tabs and preserves the active tab', { tim
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'va-browser-smoke-'));
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
+  let childOutput = '';
   const browser = spawn(electron, [root, '--disable-gpu', '--user-data-dir=' + profile, '--data-dir', profile, '--port', '0', '--test-minimize'],
-    { env, stdio: 'ignore', windowsHide: true });
+    { env, stdio: ['ignore','pipe','pipe'], windowsHide: true });
+  const keepOutput = chunk => { childOutput = (childOutput + chunk.toString()).slice(-12000); };
+  browser.stdout.on('data',keepOutput); browser.stderr.on('data',keepOutput);
   const client = new Client({ name: 'va-browser-smoke', version: '1' });
   const call = async (name, args = {}) => {
     const result = await client.callTool({ name, arguments: args });
@@ -66,6 +69,10 @@ test('Desktop MCP reads two background tabs and preserves the active tab', { tim
     const status = await call('browser_status');
     assert.match(status.app, /VA Commerce Browser|VA 电商AI浏览器|VA电商浏览器 AI版/);
     assert.equal(status.mode, 'oss');
+  } catch(error) {
+    await fs.writeFile(path.join(profile,'smoke-diagnostics.log'),childOutput);
+    error.message += '\nIsolated profile: ' + profile + '\n' + childOutput;
+    throw error;
   } finally {
     await client.close();
     if (browser.exitCode === null && browser.signalCode === null) {
