@@ -56,6 +56,6 @@ async function verify(){
 }
 if(process.versions.electron){const {app}=require('electron');verify().then(()=>app.exit(0),e=>{console.error(e);app.exit(1);});}
 else{
- const evidence=arg('--evidence')||path.join(root,'evidence','milestone-3-20261129');fs.mkdirSync(evidence,{recursive:true});const profile=fs.mkdtempSync(path.join(os.tmpdir(),'va-m3-desktop-')),env={...process.env,VA_SKIP_ONBOARDING:"1",VA_M3_EVIDENCE:evidence};delete env.ELECTRON_RUN_AS_NODE;
+ const evidence=arg('--evidence')||path.join(root,'evidence','milestone-3-20261129');fs.mkdirSync(evidence,{recursive:true});const profile=fs.mkdtempSync(path.join(os.tmpdir(),'va-m3-desktop-')),env={...process.env,VA_SKIP_UPDATER:'1',VA_SKIP_ONBOARDING:"1",VA_M3_EVIDENCE:evidence};delete env.ELECTRON_RUN_AS_NODE;
  const fd=fs.openSync(path.join(evidence,(arg('--mode')||'internal')+'-electron.log'),'w');const child=spawn(require('electron'),[__filename,'--disable-gpu','--user-data-dir='+profile,'--data-dir',profile,'--download-dir',path.join(profile,'downloads'),'--port','0','--mode',arg('--mode')||'internal'],{env,stdio:['ignore',fd,fd],windowsHide:true});child.once('error',e=>{fs.closeSync(fd);console.error(e);process.exitCode=1;});child.once('exit',code=>{fs.closeSync(fd);process.exitCode=code??1;if(code)console.error('M3 Electron exit '+code);});
 }

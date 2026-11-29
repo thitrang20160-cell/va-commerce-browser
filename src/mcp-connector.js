@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {packagedExecutable} from './paths.js';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const home = os.homedir();
@@ -62,11 +63,14 @@ export function defaultServerName(mode = 'oss') {
 }
 
 export function buildServerSpec({ client, mode = 'oss', projectRoot = defaultRoot, nodeExec = null } = {}) {
-  const runtime = resolveNodeRuntime({ explicitNode: nodeExec });
+  const executable=packagedExecutable(projectRoot);
+  // Packaged clients use the verified bundled Node runtime, independent of system Node versions.
+  const runtime = executable&&!nodeExec?{command:executable,env:{ELECTRON_RUN_AS_NODE:'1'}}:resolveNodeRuntime({ explicitNode: nodeExec });
   const args = [path.join(projectRoot, 'src', 'bridge.js'), '--client', client];
-  if (mode === 'oss') args.push('--mode', 'oss');
+  args.push('--mode',mode==='oss'?'oss':'internal');
   const spec = { command: runtime.command, args };
   if (runtime.env) spec.env = runtime.env;
+  if(executable)spec.env={...spec.env,VA_BROWSER_EXECUTABLE:process.env.APPIMAGE||executable};
   return spec;
 }
 

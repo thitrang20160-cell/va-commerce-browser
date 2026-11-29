@@ -13,7 +13,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 test('Desktop MCP reads two background tabs and preserves the active tab', { timeout: 40000 }, async () => {
   const root = path.resolve(import.meta.dirname, '..');
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'va-browser-smoke-'));
-  const env = { ...process.env };
+  const env = { VA_SKIP_UPDATER:"1", ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   let childOutput = '';
   const browser = spawn(electron, [root, '--disable-gpu', '--user-data-dir=' + profile, '--data-dir', profile, '--port', '0', '--test-minimize'],

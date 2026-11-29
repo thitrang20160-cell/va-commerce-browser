@@ -20,7 +20,7 @@ import {
 } from '../src/cad-draft-engine.js';
 
 function createCadMcpServer(outRootDir) {
-  const server = new McpServer({ name: 'va-cad-draft-mcp', version: '0.9.0' });
+  const server = new McpServer({ name: 'va-cad-draft-mcp', version: '1.0.0' });
 
   server.tool(
     'cad_list_templates',
@@ -93,7 +93,7 @@ export async function startCadDraftMcpServer({ port = 18990, outRootDir = path.j
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, app: 'va-cad-draft-mcp', version: '0.9.0' }));
+      res.end(JSON.stringify({ ok: true, app: 'va-cad-draft-mcp', version: '1.0.0' }));
       return;
     }
     if (url.pathname !== '/mcp') {

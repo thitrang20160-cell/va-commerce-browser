@@ -1,7 +1,7 @@
 {
   "name": "va-commerce-browser",
   "productName": "VA Commerce Browser",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "author": "VaMoon Contributors",
   "homepage": "https://github.com/thitrang20160-cell/va-commerce-browser",
   "repository": {
@@ -19,37 +19,64 @@
     "start": "node scripts/start.js",
     "start:cad-mcp": "node scripts/cad-draft-mcp.mjs",
     "setup:mcp": "node scripts/setup-mcp.mjs",
-    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js tests/sop-autopilot.js tests/sop-autopilot-providers.js tests/sop-autopilot-mcp.js tests/milestone-3.js tests/report-exporter.js tests/milestone-4.js",
+    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js tests/sop-autopilot.js tests/sop-autopilot-providers.js tests/sop-autopilot-mcp.js tests/milestone-3.js tests/report-exporter.js tests/milestone-4.js tests/milestone-5.js",
+    "test:milestone5": "node tests/milestone-5-electron.cjs --mode oss",
+    "check:release": "node scripts/verify-release.mjs",
     "test:desktop": "node --test tests/desktop-smoke.js",
     "test:milestone4": "node tests/milestone-4-electron.cjs --mode oss",
     "test:milestone3": "node tests/milestone-3-electron.cjs --mode oss",
     "test:milestone2": "node tests/milestone-2-electron.cjs --mode oss",
     "test:milestone1": "node tests/milestone-1-electron.cjs --mode oss",
-    "dist:win": "npx --yes electron-builder --win --publish never",
-    "dist:mac": "npx --yes electron-builder --mac --publish never",
-    "dist:linux": "npx --yes electron-builder --linux --publish never"
+    "dist:win": "electron-builder --config build/electron-builder.oss.json --win --publish never",
+    "dist:mac": "electron-builder --config build/electron-builder.oss.json --mac --publish never",
+    "dist:linux": "electron-builder --config build/electron-builder.oss.json --linux --publish never"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "electron-updater": "6.8.11",
+    "semver": "7.8.6",
     "ws": "8.23.0",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
+  "overrides": {
+    "minimatch": "11.0.9"
+  },
   "devDependencies": {
-    "electron": "45.4.1"
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "com.vamoon.commerce-browser",
-    "productName": "VA Commerce Browser",
+    "asar": true,
+    "asarUnpack": [
+      "src/**/*",
+      "scripts/**/*",
+      "build/icon.*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "npmRebuild": false,
     "directories": {
       "output": "dist",
       "buildResources": "build"
     },
     "files": [
       "src/**/*",
-      "scripts/**/*",
-      "build/**/*",
+      "scripts/cad-draft-mcp.mjs",
+      "scripts/setup-mcp.mjs",
+      "build/icon.*",
       "package.json",
-      "LICENSE"
+      "!**/*.map",
+      "!src/ui/index.oss.html",
+      "!src/internal-*.js",
+      "!src/sellerstar-*.js",
+      "!src/device-relay.js",
+      "!src/cloud-relay.js",
+      "!src/plugins/internal-*.js",
+      "!src/ui/sellerstar-*.js",
+      "!**/.env*",
+      "!**/*.pem",
+      "!**/*.key"
     ],
     "win": {
       "target": [
@@ -60,18 +87,60 @@
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
       ],
       "icon": "build/icon.png",
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
     },
     "linux": {
       "target": [
         "AppImage"
       ],
       "icon": "build/icon.png",
-      "category": "Development"
-    }
+      "category": "Office"
+    },
+    "appId": "com.vamoon.commerce-browser",
+    "productName": "VA Commerce Browser",
+    "artifactName": "va-commerce-browser-${version}-${os}-${arch}.${ext}",
+    "extraMetadata": {
+      "name": "va-commerce-browser",
+      "vaEdition": "oss",
+      "vaProfile": "VA Commerce Browser OSS",
+      "productName": "VA Commerce Browser"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "guid": "0da19bdf-8bfd-4439-a86a-c4446645eb39",
+      "shortcutName": "VA Commerce Browser",
+      "uninstallDisplayName": "VA Commerce Browser",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "thitrang20160-cell",
+        "repo": "va-commerce-browser",
+        "releaseType": "release",
+        "vPrefixedTagName": true
+      }
+    ],
+    "beforePack": "scripts/verify-pack-input.cjs",
+    "generateUpdatesFilesForAllChannels": true
   }
 }

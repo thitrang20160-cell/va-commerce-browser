@@ -208,3 +208,11 @@ Read MOQ, CNY price tiers, packed weight/dimensions and supplier evidence from t
 ### v0.14.0 — Guided setup and local runtime safety
 
 A three-step, skippable first-run guide, removable fictional sample, disk preflight, resumable downloads with optional SHA-256, verified executable bindings and redacted diagnostics. The Product Hub supports up to 12 custom Streamable HTTP slots, templates, health checks and tool signatures. Tokens stay on this machine; standard MCP remains exactly 29 tools. No dependencies are installed without explicit approval. Use `--no-onboarding` or `VA_SKIP_ONBOARDING=1` for automation.
+
+### v1.0.0 — Packaging and controlled updates (local acceptance)
+
+`npm run dist:win`, `dist:mac`, and `dist:linux` use the checked-in OSS builder configuration. Targets are per-user Windows NSIS + ZIP, macOS Universal DMG + ZIP, and Linux AppImage. Tagged CI builds produce update manifests and SHA256 checksums, with optional signing/notarization secrets and unsigned fallback. This change is locally verified and awaits release review.
+
+Packaged MCP connections use the bundled Node runtime, so system Node is not required. AppImage CLI resources are copied to a stable versioned local cache. The default OSS loopback port is 18774; if it is occupied, a free port is selected. Clients read the endpoint from their isolated profile's runtime file.
+
+Settings provides Stable/Beta and Check for updates. A verified download lights the restart badge; ordinary app exit never installs it. Batch collection, active SOP, uncertain receipts and runtime installation hard-block restart. Channel changes clear update readiness, and same/older versions are rejected. `VA_SKIP_UPDATER=1` or `--no-updater` disables automatic checks for automation. No standard MCP tools were added. See [M5 acceptance and limits](docs/MILESTONE_5_ACCEPTANCE.md).

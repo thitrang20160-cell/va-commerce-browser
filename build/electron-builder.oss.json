@@ -1,0 +1,97 @@
+{
+    "asar":  true,
+    "asarUnpack":  [
+                       "src/**/*",
+                       "scripts/**/*",
+                       "build/icon.*",
+                       "package.json",
+                       "node_modules/**/*"
+                   ],
+    "npmRebuild":  false,
+    "directories":  {
+                        "output":  "dist",
+                        "buildResources":  "build"
+                    },
+    "files":  [
+                  "src/**/*",
+                  "scripts/cad-draft-mcp.mjs",
+                  "scripts/setup-mcp.mjs",
+                  "build/icon.*",
+                  "package.json",
+                  "!**/*.map",
+                  "!src/ui/index.oss.html",
+                  "!src/internal-*.js",
+                  "!src/sellerstar-*.js",
+                  "!src/device-relay.js",
+                  "!src/cloud-relay.js",
+                  "!src/plugins/internal-*.js",
+                  "!src/ui/sellerstar-*.js",
+                  "!**/.env*",
+                  "!**/*.pem",
+                  "!**/*.key"
+              ],
+    "win":  {
+                "target":  [
+                               "nsis",
+                               "zip"
+                           ],
+                "icon":  "build/icon.ico"
+            },
+    "mac":  {
+                "target":  [
+                               {
+                                   "target":  "dmg",
+                                   "arch":  [
+                                                "universal"
+                                            ]
+                               },
+                               {
+                                   "target":  "zip",
+                                   "arch":  [
+                                                "universal"
+                                            ]
+                               }
+                           ],
+                "icon":  "build/icon.png",
+                "category":  "public.app-category.productivity",
+                "hardenedRuntime":  true,
+                "entitlements":  "build/entitlements.mac.plist",
+                "entitlementsInherit":  "build/entitlements.mac.plist"
+            },
+    "linux":  {
+                  "target":  [
+                                 "AppImage"
+                             ],
+                  "icon":  "build/icon.png",
+                  "category":  "Office"
+              },
+    "appId":  "com.vamoon.commerce-browser",
+    "productName":  "VA Commerce Browser",
+    "artifactName":  "va-commerce-browser-${version}-${os}-${arch}.${ext}",
+    "extraMetadata":  {
+                          "name":  "va-commerce-browser",
+                          "vaEdition":  "oss",
+                          "vaProfile":  "VA Commerce Browser OSS",
+                          "productName":  "VA Commerce Browser"
+                      },
+    "nsis":  {
+                 "oneClick":  false,
+                 "perMachine":  false,
+                 "allowToChangeInstallationDirectory":  true,
+                 "guid":  "0da19bdf-8bfd-4439-a86a-c4446645eb39",
+                 "shortcutName":  "VA Commerce Browser",
+                 "uninstallDisplayName":  "VA Commerce Browser",
+                 "deleteAppDataOnUninstall":  false
+             },
+    "publish":  [
+                    {
+                        "provider":  "github",
+                        "owner":  "thitrang20160-cell",
+                        "repo":  "va-commerce-browser",
+                        "releaseType":  "release",
+                        "vPrefixedTagName":  true
+                    }
+                ],
+    "beforePack":  "scripts/verify-pack-input.cjs",
+    "generateUpdatesFilesForAllChannels":  true
+}

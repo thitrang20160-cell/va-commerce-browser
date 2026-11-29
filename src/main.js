@@ -8,13 +8,14 @@ import packageInfo from '../package.json' with { type: 'json' };
 import { BrowserEngine, installEditMenu } from './engine.js';
 import { startService } from './service.js';
 import { installSitePermissions } from './site-permissions.js';
-import { resolveDataDir, resolveDownloadDir } from './paths.js';
+import { resolveDataDir, resolveDownloadDir, appIdForMode, physicalRuntimeRoot, materializeCliRuntime, defaultServicePort, editionMode } from './paths.js';
 import { resolveLocale, resolveTheme, saveLocale, saveTheme } from './i18n.js';
 import { createPluginHost, loadOptionalExtensionModule, resolveMode } from './plugins/index.js';
 import { inspectMcpConnector, installMcpClient, uninstallMcpClient } from './mcp-connector.js';
 import { build1688SearchUrl, enrichDistributionItems, runBoutiqueTeardown } from './sop-engine.js';
 import { build1688AgentPrompt, run1688McpSearch, runCadDraftMcp, runSafeSellMcpAudit, runSellerLensMcpAnalyze, testHubMcp } from './product-hub.js';
 import { applyCadQueryCompileResult, generateModelDraft, inferDraftSpec } from './cad-draft-engine.js';
+import { UpdaterService,createElectronUpdaterAdapter } from './updater.js';
 import { OnboardingStore } from './onboarding.js';
 import { DependencyManager } from './dep-manager.js';
 import { SopAutopilot } from './sop-autopilot.js';
@@ -25,7 +26,7 @@ import { extractSourcingQuoteDocument, sourcingPageKind } from './sourcing-quote
 import { exportBoutiqueReview } from './report-exporter.js';
 import { buildDifferentiationMatrix } from './differentiation.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const here = app.isPackaged ? path.join(physicalRuntimeRoot(app.getAppPath()),'src') : path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.dirname(here);
 const appIconIco = path.join(projectRoot, 'build', 'icon.ico');
 const appIconPng = path.join(projectRoot, 'build', 'icon.png');
@@ -44,12 +45,12 @@ function argument(name) {
   return at < 0 ? null : process.argv[at + 1];
 }
 
-const mode = resolveMode(argument('--mode'));
+const mode = app.isPackaged?(editionMode(packageInfo.vaEdition)||'oss'):resolveMode(argument('--mode'));
 const dataDir = resolveDataDir({ explicitDir: argument('--data-dir'), mode });
 const onboarding=new OnboardingStore(dataDir,packageInfo.version);
 fs.mkdirSync(dataDir, { recursive: true });
 app.setPath('userData', dataDir);
-if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
+if (process.platform === 'win32') app.setAppUserModelId(appIdForMode(mode));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let window;
@@ -64,6 +65,9 @@ let cadReview;
 let boutiqueBoard;
 let onboardingWindow;
 let hubProbeTimer;
+let updater;
+// Node-only inspection for isolated source tests; never exposed through IPC or packaged builds.
+export function desktopTestRuntime(){if(app.isPackaged)throw Error('PACKAGED_TEST_ACCESS_DENIED');return {engine,depManager,updater};}
 const depManager = new DependencyManager(dataDir);
 const runtimePath = path.join(dataDir, 'runtime.json');
 
@@ -87,13 +91,15 @@ function buildConnectorInfo() {
     mode,
     locale: engine?.locale || 'zh-CN',
     theme: engine?.theme || 'dark',
-    projectRoot: path.dirname(here),
+    projectRoot: cliProjectRoot(),
     endpoint: service ? 'http://127.0.0.1:' + service.port : null,
     toolCount: engine ? engine.toolDefinitions().length : 0,
     dataDir,
     activeClients: engine ? [...engine.clients.keys()] : [],
   });
 }
+
+function cliProjectRoot(){const root=path.dirname(here);return app.isPackaged&&process.platform==='linux'&&process.env.APPIMAGE?materializeCliRuntime(root,dataDir,packageInfo.version):root;}
 
 function openMcpModal(initialTab = null) {
   if (!window || window.isDestroyed()) return { open: false };
@@ -269,9 +275,9 @@ app.whenReady().then(async () => {
       fs.mkdirSync(programs, { recursive: true });
       const op = fs.existsSync(shortcut) ? 'update' : 'create';
       const installed = shell.writeShortcutLink(shortcut, op, {
-        target: process.execPath, args: '"' + projectRoot + '"', cwd: projectRoot,
+        target: process.execPath, args: app.isPackaged?'':'"' + projectRoot + '"', cwd: projectRoot,
         icon: fs.existsSync(appIconIco) ? appIconIco : process.execPath, iconIndex: 0,
-        description: packageInfo.productName, appUserModelId: process.execPath,
+        description: packageInfo.productName, appUserModelId: appIdForMode(mode),
       });
       if (!installed) console.warn('Could not register browser notifications with Windows.');
     } catch { console.warn('Could not register browser notifications with Windows.'); }
@@ -375,6 +381,12 @@ app.whenReady().then(async () => {
   });
 
   async function executeUi(command, payload = {}) {
+    if(command==='updater-status')return updater.snapshot();
+    if(command==='updater-set-channel')return updater.setChannel(payload.channel);
+    if(command==='updater-check')return updater.check();
+    if(command==='updater-download')return updater.download();
+    if(command==='updater-install')return updater.installUpdate();
+    if(updater?.installing&&['sellerstar-batch-start','sop-autopilot-start','dep-install'].includes(command))throw Error('UPDATE_INSTALLING');
     const sample=engine.sop.state.boutique.items.find(i=>i.asin===(payload.asin||payload.item?.asin))?.is_sample;
     if(sample&&['sop-autopilot-start','sop-ip-check','sop-boutique-analyze','sop-boutique-teardown','sop-cad-ip-recheck','sop-boutique-find-1688','sop-boutique-search-1688','sop-boutique-sellerlens','sop-sellerlens-analyze','sop-1688-handoff','sop-boutique-source-1688','sop-open-sellerstar'].includes(command))throw Error('SAMPLE_DEMO_ONLY');
     if(command==='onboarding-open')return openOnboarding();
@@ -817,12 +829,12 @@ app.whenReady().then(async () => {
     if (command === 'mcp-connector-info') return buildConnectorInfo();
     if (command === 'mcp-connector-install') {
       const clientId = String(payload?.client || '');
-      const result = installMcpClient({ client: clientId, mode, projectRoot: path.dirname(here) });
+      const result = installMcpClient({ client: clientId, mode, projectRoot: cliProjectRoot() });
       return { ...result, info: buildConnectorInfo() };
     }
     if (command === 'mcp-connector-uninstall') {
       const clientId = String(payload?.client || '');
-      const result = uninstallMcpClient({ client: clientId, mode, projectRoot: path.dirname(here) });
+      const result = uninstallMcpClient({ client: clientId, mode, projectRoot: cliProjectRoot() });
       return { ...result, info: buildConnectorInfo() };
     }
     if (command === 'mcp-connector-copy') {
@@ -910,6 +922,10 @@ app.whenReady().then(async () => {
     emit: () => { engine.emit(); pushDiscoveryModalState(); },
   });
 
+  let updateAdapter=null;
+  if(app.isPackaged&&fs.existsSync(path.join(process.resourcesPath,'app-update.yml'))){try{const lib=await import('electron-updater');updateAdapter=createElectronUpdaterAdapter((lib.default||lib).autoUpdater);}catch{}}
+  updater=new UpdaterService({dataDir,version:packageInfo.version,engine,depManager,adapter:updateAdapter,emit:state=>{if(!window.isDestroyed())window.webContents.send('updater-state',state);}});
+  updater.start();
   installSitePermissions(browserSession, engine, window);
   browserSession.on('will-download', (_event, item, contents) => {
     fs.mkdirSync(downloadDir, { recursive: true });
@@ -924,7 +940,9 @@ app.whenReady().then(async () => {
   });
 
   const token = randomBytes(32).toString('hex');
-  service = await startService(engine, token, Number(argument('--port') ?? 18773));
+  const explicitPort=argument('--port');
+  try{service=await startService(engine,token,explicitPort===null?defaultServicePort(mode):Number(explicitPort));}
+  catch(error){if(explicitPort!==null||error.code!=='EADDRINUSE')throw error;service=await startService(engine,token,0);}
   fs.writeFileSync(runtimePath, JSON.stringify({
     pid: process.pid, endpoint: 'http://127.0.0.1:' + service.port, token, mode, started_at: new Date().toISOString(),
   }), { mode: 0o600 });
@@ -957,7 +975,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
-  clearInterval(hubProbeTimer);if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.destroy();
+  updater?.close();clearInterval(hubProbeTimer);if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.destroy();
   if (mcpModal && !mcpModal.isDestroyed()) mcpModal.destroy();
   if (discoveryModal && !discoveryModal.isDestroyed()) discoveryModal.destroy();
   relay?.close();

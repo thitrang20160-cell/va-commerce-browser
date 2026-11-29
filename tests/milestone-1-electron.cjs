@@ -162,7 +162,7 @@ if (process.versions.electron) {
   verify().then(() => app.exit(0), error => { console.error(error.stack); app.exit(1); });
 } else {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'va-m1-desktop-'));
-  const env = { ...process.env, VA_SKIP_ONBOARDING:"1" }; delete env.ELECTRON_RUN_AS_NODE;
+  const env = { ...process.env, VA_SKIP_UPDATER:"1", VA_SKIP_ONBOARDING:"1" }; delete env.ELECTRON_RUN_AS_NODE;
   const evidence = arg('--evidence') || path.join(root, 'evidence', 'milestone-1-20261129');
   const child = spawn(require('electron'), [__filename, '--disable-gpu', '--user-data-dir=' + profile,
     '--data-dir', profile, '--download-dir', path.join(profile, 'downloads'), '--port', '0', '--mode', arg('--mode') || 'internal', '--evidence', evidence], { env, stdio: 'inherit', windowsHide: true });

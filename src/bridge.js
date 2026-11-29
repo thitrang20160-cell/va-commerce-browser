@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcp, definitionsForMode } from './tools.js';
-import { resolveDataDir } from './paths.js';
+import { resolveDataDir,packagedExecutable,editionMode } from './paths.js';
 import { resolveMode } from './plugins/index.js';
 import packageInfo from '../package.json' with { type: 'json' };
 
@@ -13,7 +13,7 @@ const flag = (name) => {
   const index = process.argv.indexOf(name);
   return index < 0 ? undefined : process.argv[index + 1];
 };
-const mode = resolveMode(flag('--mode'));
+const mode = packageInfo.vaEdition?(editionMode(packageInfo.vaEdition)||'oss'):resolveMode(flag('--mode'));
 const clientName = flag('--client') || 'generic-agent';
 const profile = resolveDataDir({ explicitDir: flag('--data-dir'), mode });
 const runtimePath = path.join(profile, 'runtime.json');
@@ -34,9 +34,11 @@ async function connection() {
     } catch {}
     if (!launched && !process.argv.includes('--no-autostart')) {
       launched = true;
-      const startArgs = [path.join(root, 'scripts', 'start.js'), '--data-dir', profile, '--mode', mode];
-      const child = spawn(process.execPath, startArgs, {
-        detached: true, stdio: 'ignore', windowsHide: true,
+      const executable=process.env.VA_BROWSER_EXECUTABLE||packagedExecutable(root);
+      const startArgs = [...(executable?[]:[path.join(root, 'scripts', 'start.js')]), '--data-dir', profile, '--mode', mode];
+      const env={...process.env};if(executable)delete env.ELECTRON_RUN_AS_NODE;
+      const child = spawn(executable||process.execPath, startArgs, {
+        detached: true, stdio: 'ignore', windowsHide: true,env,
       });
       child.unref();
     }
