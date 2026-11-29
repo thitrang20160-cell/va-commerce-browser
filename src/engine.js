@@ -452,6 +452,32 @@ export class BrowserEngine {
       refs.set(ref, node.backendNodeId);
       content.push({ role: 'spinbutton', ...number, ref });
     }
+    // Some rich editors are generic AX nodes, so expose visible editable hosts.
+    const { nodeIds: editableNodes } = await this.command(t, 'DOM.querySelectorAll', {
+      nodeId: root.nodeId, selector: '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]',
+    });
+    for (const nodeId of editableNodes.slice(0, 40)) {
+      const { node } = await this.command(t, 'DOM.describeNode', { nodeId });
+      if (referencedNodes.has(node.backendNodeId)) continue;
+      const editor = await this.element(t, node.backendNodeId, `function(){
+        if(!this.isContentEditable || this.getAttribute('aria-readonly')==='true' ||
+           this.getAttribute('aria-disabled')==='true' ||
+           !this.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) || !this.getClientRects().length ||
+           this.parentElement?.closest('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]')) return null;
+        const root=this.getRootNode();
+        const byId=(this.getAttribute('aria-labelledby')||'').split(/\\s+/)
+          .map(id=>root.getElementById(id)?.textContent?.trim()).filter(Boolean).join(' ');
+        const label=byId || this.getAttribute('aria-label')?.trim() ||
+          this.getAttribute('data-placeholder') || this.getAttribute('placeholder') || this.title || 'Rich text editor';
+        return {name:label.slice(0,200)};
+      }`);
+      if (!editor || !matchesName(editor.name)) continue;
+      if (content.length >= maxNodes) { truncated = true; break; }
+      const ref = 'e' + (++index);
+      refs.set(ref, node.backendNodeId);
+      referencedNodes.add(node.backendNodeId);
+      content.push({ role: 'textbox', ...editor, ref });
+    }
     if (matchesName('File upload')) {
       const { nodeIds } = await this.command(t, 'DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'input[type=file]' });
       for (const nodeId of nodeIds.slice(0, 12)) {
@@ -735,7 +761,7 @@ export class BrowserEngine {
         const result = await this.element(t, backend, `function(text){
         if(this.disabled || this.readOnly || this.type==='file') throw Error('Input is not editable');
         this.focus();this.scrollIntoView({block:'center'});
-        if(this.isContentEditable) this.textContent=text;
+        if(this.isContentEditable) return 'contenteditable';
         else {
           const proto=this.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
           const setter=Object.getOwnPropertyDescriptor(proto,'value').set, previous=this.value;
@@ -749,6 +775,19 @@ export class BrowserEngine {
         this.dispatchEvent(new Event('change',{bubbles:true}));
         }`, [args.text]);
         if (result === 'invalid_number') throw fault('INVALID_NUMBER', 'Input requires a valid number.');
+        if (result === 'contenteditable') {
+          await this.withTabInput(t, async () => {
+            await this.element(t, backend, `function(){
+              if(!this.isContentEditable || this.getAttribute('aria-readonly')==='true' ||
+                 this.getAttribute('aria-disabled')==='true') throw Error('Input is not editable');
+              this.focus();this.scrollIntoView({block:'center'});
+              const range=this.ownerDocument.createRange();range.selectNodeContents(this);
+              const selection=this.ownerDocument.getSelection();selection.removeAllRanges();selection.addRange(range);
+            }`);
+            this.requireLease(t, args, client);
+            await t.view.webContents.insertText(args.text);
+          });
+        }
       }
       else if (name === 'browser_select') await this.element(t, backend, `function(value){
         if(this.tagName!=='SELECT'||this.disabled) throw Error('Not an enabled select');
