@@ -176,12 +176,9 @@
       downloadList.append(empty); return;
     }
     for (const file of [...rows].reverse()) {
-      const row = make('section', 'download-row'), title = make('strong', '', file.filename);
-      title.title = file.filename;
-      row.append(title, make('small', '', tr('status')[file.state] || file.state));
-      const reveal = button('', 'download-action', 'folder'); reveal.title = tr('reveal'); reveal.setAttribute('aria-label', tr('reveal'));
-      reveal.disabled = file.state !== 'completed'; reveal.onclick = () => command('download-reveal', { id: file.id });
-      row.append(reveal); downloadList.append(row);
+      const row = make('section', 'download-row');
+      row.append(make('small', '', tr('status')[file.state] || file.state));
+      row.append(ExportBar.create(file,{downloadId:file.id,disabled:file.state!=='completed'}));downloadList.append(row);
     }
   }
   function applyLocale() {

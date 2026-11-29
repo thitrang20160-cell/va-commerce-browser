@@ -157,7 +157,7 @@ function bindProductDiscovery($, command) {
     updateButtons();
     try {
       const exported = await command('discovery-export', { format, result });
-      if (exported?.path) message.textContent = t('discoveryExported', exported.path);
+      if (exported?.path) {message.textContent=L('选品报表已导出。','Discovery report exported.');ExportBar.show('discovery-export-result',exported);}
     } finally { busy = false; updateButtons(); }
   }
 

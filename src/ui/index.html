@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="workspace-shell.css">
   <link rel="stylesheet" href="workspace-theme.css">
   <link rel="stylesheet" href="sop-autopilot.css"><link rel="stylesheet" href="updater.css">
-</head>
+<link rel="stylesheet" href="export-bar.css"></head>
 <body>
 <header>
   <div class="brand">
@@ -210,7 +210,7 @@
         </div>
       </div>
 
-      <p class="status-note" id="discovery-message" role="status"></p>
+      <p class="status-note" id="discovery-message" role="status"></p><div id="discovery-export-result" class="export-outlet"></div>
 
       <div id="boutique-sop-card" class="sop-card boutique-card">
         <div class="section-head">
@@ -327,14 +327,14 @@
             <p id="bt-model-stale" class="status-note"></p>
             <div id="bt-cad-result" class="hub-res-box" hidden>
               <div class="cad-preview-toolbar" role="group" aria-label="CAD preview">
-                <button id="cad-view-blueprint" type="button">蓝图</button><button id="cad-view-3d" type="button">3D 预览</button><button id="cad-export-png" type="button">导出 PNG</button>
+                <button id="cad-view-blueprint" type="button">蓝图</button><button id="cad-view-3d" type="button">3D 预览</button><button id="cad-export-png" type="button">导出 PNG</button><button id="cad-expand" type="button">⛶ 放大预览</button>
               </div>
               <div id="cad-3d-wrap" hidden>
                 <canvas id="cad-stl-canvas" tabindex="0" width="640" height="420"></canvas>
                 <div class="cad-view-presets"><button id="cad-front" type="button">前视</button><button id="cad-top" type="button">顶视</button><button id="cad-iso" type="button">等轴</button></div>
                 <small id="cad-view-help"></small>
               </div>
-              <p id="cad-view-message" class="status-note" role="status"></p>
+              <p id="cad-view-message" class="status-note" role="status"></p><div id="cad-export-result" class="export-outlet"></div>
               <div class="cad-review-controls">
                 <label for="cad-review-category" id="cad-category-label">专利检索类目</label>
                 <select id="cad-review-category"><option value="kitchen utensil">厨房用品</option><option value="home furniture">家居 / 家具</option><option value="electronic device">电子产品</option><option value="tool hardware">工具 / 五金</option><option value="pet">宠物用品</option></select>
@@ -352,7 +352,7 @@
               <div class="hub-res-top"><span id="bt-cad-dfm-badge" class="hub-badge is-ok">PASS</span><span id="bt-cad-kernel-badge" class="hub-badge" hidden>OCCT</span><span id="bt-cad-mass" class="hub-meta-mono"></span></div>
               <div id="bt-cad-checks" class="cad-check-list"></div>
               <div class="cad-action-row">
-                <button id="bt-cad-open-dir" type="button" class="mini-link-btn">📂 Open Folder</button>
+                <button id="bt-cad-copy-dir" type="button" class="mini-link-btn">复制工程包路径</button><button id="bt-cad-open-dir" type="button" class="mini-link-btn">📂 Open Folder</button>
                 <button id="bt-cad-apply-wt" type="button" class="mini-link-btn">⚖ Apply Weight</button>
                 <button id="bt-cad-copy-rfq" type="button" class="mini-link-btn">📋 Copy RFQ</button>
               </div>
@@ -397,7 +397,7 @@
             </details>
             <p id="bt-m3-message" class="status-note" role="status"></p>
           </div>
-          <p id="bt-status-msg" class="status-note" role="status"></p>
+          <p id="bt-status-msg" class="status-note" role="status"></p><div id="bt-export-result" class="export-outlet"></div>
         </div>
       </div>
 
@@ -441,7 +441,7 @@
 <div id="empty"><h2 data-i18n="emptyHeading">Start Browsing</h2><p data-i18n="emptyHint">Enter a URL above or open a new tab.</p></div>
 <div id="error" role="status" hidden></div>
 
-<script src="i18n-ui.js"></script>
+<script src="export-bar.js"></script><script src="i18n-ui.js"></script>
 <script src="discovery-format.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-autopilot-ui.js"></script><script src="milestone-3-ui.js"></script>
 <script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="milestone-4-ui.js"></script><script src="updater-ui.js"></script><script src="monitor-entry.js"></script><script src="app.js"></script>
 </body>

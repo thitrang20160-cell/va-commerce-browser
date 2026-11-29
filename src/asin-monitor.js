@@ -3,6 +3,7 @@ import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {MARKETPLACES, CURRENCY_SYMBOLS, discoveryIdentity, marketplaceTarget} from './discovery-schema.js';
 import {parseLocalizedNumber, currencyFromText, extractMarketplace} from './plugins/discovery-common.js';
+import {EXPORT_COMMANDS} from './export-actions.js';
 
 const fault = code => Object.assign(new Error(code), {code});
 const clean = (s, n = 140) => String(s ?? '').replace(/<[^>]*>/g, '').replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, n);
@@ -12,7 +13,7 @@ const errorCodes = new Set(['MONITOR_READ_TIMEOUT','MONITOR_NO_FOREGROUND_TAB','
 const defaults = {interval_minutes:1440, offer_increase:1, price_change_pct:8, bsr_swing_pct:25, cooldown_minutes:1440, notifications:true};
 // At least 60 min/attempt × five alert kinds: 900 entries cover a full 7-day window.
 const cooldownRetention = 7 * 24 * 60 * 60000;
-export const MONITOR_COMMANDS = new Set(['monitor-data','monitor-add','monitor-remove','monitor-run','monitor-settings','monitor-read','monitor-clear','monitor-export','monitor-open-product','monitor-boutique','monitor-close']);
+export const MONITOR_COMMANDS = new Set([...EXPORT_COMMANDS,'preview-open','monitor-data','monitor-add','monitor-remove','monitor-run','monitor-settings','monitor-read','monitor-clear','monitor-export','monitor-open-product','monitor-boutique','monitor-close']);
 export function monitorSuppressed(argv = process.argv, env = process.env) {
   return env.VA_SKIP_MONITOR === '1' || Boolean(env.NODE_TEST_CONTEXT) || argv.some(a => ['--no-monitor','--test-minimize','--open-mcp-modal'].includes(a) || /(?:tests[\\/]|smoke|permissions)/i.test(a));
 }

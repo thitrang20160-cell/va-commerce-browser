@@ -227,7 +227,7 @@
     const data = item.data ?? {};
     const modeNow = sopMode();
 
-    const img = $('d-img');
+    const img = $('d-img');const expand=()=>cmd('preview-open',{type:'image',item}).catch(e=>setFooter(e.message,'err'));img.onclick=expand;$('d-image-expand').onclick=expand;$('d-image-expand').textContent=locale==='en'?'⛶ Expand':'⛶ 放大';$('d-image-expand').hidden=!item.image;
     const fallback = $('d-img-fallback');
     if (item.image) {
       img.src = item.image;
@@ -544,7 +544,7 @@
     if (!payload?.result?.items?.length) return;
     try {
       const exported = await cmd('discovery-export', { format, result: payload.result });
-      if (exported?.path) setFooter(t('exported', exported.path), 'ok');
+      if (exported?.path) {setFooter(locale==='en'?'Report exported.':'报表已导出。','ok');ExportBar.show('export-result',exported);}
     } catch (err) { setFooter(err?.message || String(err), 'err'); }
   }
 

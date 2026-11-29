@@ -1058,3 +1058,6 @@ html[data-theme="light"] .bt-pill.active { background: #ede9fe; border-color: #8
   padding: 5px 10px !important;
   font-size: 11px !important;
 }
+:is(#studio,#workbench) .cad-preview-toolbar{flex-wrap:nowrap;align-items:stretch}
+:is(#studio,#workbench) .cad-preview-toolbar button{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;padding-inline:4px}
+#bt-active-img,#bt-cad-svg{cursor:zoom-in}

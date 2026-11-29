@@ -6,6 +6,7 @@ function bindCadPreview($, command) {
   const showError = error => { lastError = error; $('cad-view-message').textContent = errorText(error); };
   const translations = {
     'cad-view-blueprint': ['蓝图', 'Blueprint'], 'cad-view-3d': ['3D 预览', '3D preview'],
+    'cad-expand':['⛶ 放大预览','⛶ Expand'],'bt-cad-copy-dir':['复制工程包路径','Copy draft path'],
     'cad-front': ['前视', 'Front'], 'cad-top': ['顶视', 'Top'], 'cad-iso': ['等轴', 'Iso'],
     'cad-export-png': ['导出 PNG', 'Export PNG'], 'cad-recheck': ['🛡 改款图复查外观专利', '🛡 Recheck design patents'],
     'cad-review-confirm': ['确认上传并复查', 'Confirm upload & check'], 'cad-review-cancel': ['取消', 'Cancel'],
@@ -76,12 +77,14 @@ function bindCadPreview($, command) {
     finally { if (ticket === serial) { busy = false; refresh(); } }
   }
   $('cad-view-blueprint').onclick = () => { view = 'blueprint'; refresh(); };
+  const expand=()=>active?.model_draft&&command('preview-open',{type:view==='3d'?'cad_3d':'cad_blueprint',asin:active.asin});
+  $('cad-expand').onclick=expand;$('cad-stl-canvas').ondblclick=expand;$('bt-cad-svg').ondblclick=expand;
   $('cad-view-3d').onclick = () => { view = '3d'; refresh(); void loadMesh(); viewer?.schedule(); };
   for (const preset of ['front', 'top', 'iso']) $('cad-' + preset).onclick = () => viewer?.reset(preset);
   $('cad-export-png').onclick = () => action(async (asin, ticket) => {
     say('正在离线渲染…', 'Rendering offline…');
-    await command('cad-render-views', { asin });
-    if (ticket === serial) say('render-iso.png 已保存到模型草稿目录。', 'Saved render-iso.png in the draft folder.');
+    const result=await command('cad-render-views', { asin });
+    if (ticket === serial) {say('渲染图已保存。', 'Render saved.');if(result?.path)ExportBar.show('cad-export-result',result);}
   });
   $('cad-recheck').onclick = () => action(async (asin, ticket) => {
     pending = null; say('正在准备渲染图并核对费用…', 'Preparing render and checking price…');
@@ -106,7 +109,7 @@ function bindCadPreview($, command) {
     active = item; locale = language;
     const key = [item?.asin, item?.model_draft?.files?.stl, item?.model_draft?.created_at, item?.model_draft?.kernel].join('|');
     if (key !== meshKey) {
-      meshKey = key; serial++; busy = false; pending = null; viewer?.destroy(); viewer = null; say('');
+      meshKey = key; serial++; busy = false; pending = null; viewer?.destroy(); viewer = null; say('');$('cad-export-result').replaceChildren();
       $('cad-review-category').value = item?.model_draft?.spec?.template === 'silicone_mat' ? 'kitchen utensil' : 'home furniture';
     }
     refresh(); if (view === '3d' && active?.model_draft) void loadMesh();

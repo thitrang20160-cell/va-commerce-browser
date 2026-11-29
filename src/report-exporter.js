@@ -15,7 +15,7 @@ export function validateImageDataUri(value) {
     b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';
   return ok?value:null;
 }
-function safeSvgData(value) {
+export function safeSvgData(value) {
   // SVG is used only for a verified local CAD blueprint, as an inert image.
   // No entities, links, CSS, URL references, animation or executable elements.
   if(typeof value!=='string')return null;

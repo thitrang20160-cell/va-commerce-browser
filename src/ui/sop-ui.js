@@ -280,6 +280,7 @@ function bindSopStudio($, command) {
     const thumb = $('bt-active-img');
     if (active.image) { thumb.src = active.image; thumb.hidden = false; }
     else { thumb.hidden = true; }
+    thumb.onclick=()=>active.image&&command('preview-open',{type:'image',asin:active.asin});thumb.title=isEn()?'Expand image':'放大查看商品图';
     $('bt-active-title').textContent = active.title || active.asin;
     $('bt-active-meta').textContent = `${active.marketplace||'amazon_us'} · ${active.asin}${active.price != null ? ' · ' + window.discoveryMoney(active.price,active) : ''}${active.rating != null ? ' · ★' + active.rating : ''}`+((active.currency&&active.currency!=='USD'&&!active.profit?.sale_price_usd)?(isEn()?' · Enter a USD planning price for economics; no automatic FX.':' · 利润模型需填写 USD 情景售价；未自动换汇。'):'');
     $('bt-open-url').onclick = () => command('new', { url: active.url });
@@ -656,6 +657,7 @@ function bindSopStudio($, command) {
         $('bt-cad-open-dir').hidden = !draft.files?.dir;
         $('bt-cad-open-dir').onclick = () => command('sop-cad-open-folder', { dir: draft.files.dir });
       }
+      $('bt-cad-copy-dir').onclick=async()=>{const r=await command('sop-cad-copy-folder',{asin:active.asin});if(r?.copied)setMsg(isEn()?'Draft folder path copied ✓':'工程包路径已复制 ✓');};
       if ($('bt-cad-apply-wt')) {
         $('bt-cad-apply-wt').onclick = async () => {
           const r = await command('sop-cad-apply-weight', { asin: active.asin });
@@ -786,7 +788,7 @@ function bindSopStudio($, command) {
     $('boutique-export-btn').onclick = async () => {
       const res = await command('sop-boutique-export-brief');
       if (res?.path && $('bt-status-msg')) {
-        $('bt-status-msg').textContent = `✓ 已导出精品立项评审包（${res.count} 款）：${res.path}`;
+        $('bt-status-msg').textContent = isEn()?'Project brief exported.':'立项评审包已导出。';ExportBar.show('bt-export-result',res);
       }
     };
   }

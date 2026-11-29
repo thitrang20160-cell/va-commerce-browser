@@ -499,7 +499,7 @@
     }
 
     $('dep-export-diagnostics').textContent=isEn?'Export diagnostics (redacted)':'导出环境诊断包（脱敏）';
-    $('dep-export-diagnostics').onclick=async()=>{try{const r=await cmd('dep-diagnostics');setFooter((isEn?'Saved: ':'已保存：')+r.path,'ok');}catch(e){setFooter(e.message,'err');}};
+    $('dep-export-diagnostics').onclick=async()=>{try{const r=await cmd('dep-diagnostics');setFooter(isEn?'Diagnostics exported.':'诊断包已导出。','ok');ExportBar.show('export-result',r);}catch(e){setFooter(e.message,'err');}};
     const items = [...(depsInfo?.items || []),...(depsInfo?.optional_items||[])];
     list.replaceChildren(...items.map(dep => {
       const prog = depLiveProgress[dep.id] || dep.progress;

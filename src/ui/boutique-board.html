@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Project board</title><link rel="stylesheet" href="workspace-theme.css"><link rel="stylesheet" href="boutique-board.css"></head>
+<title>Project board</title><link rel="stylesheet" href="workspace-theme.css"><link rel="stylesheet" href="boutique-board.css"><link rel="stylesheet" href="export-bar.css"></head>
 <body><header><div><small>VA Commerce Browser</small><h1 id="title"></h1></div><button id="close" type="button"></button></header>
 <main><div class="toolbar"><label><span id="search-label"></span><input id="search" type="search"></label><label><span id="stage-label"></span><select id="stage-filter"></select></label><label class="check"><input id="archived" type="checkbox"><span id="archived-label"></span></label><button id="archive-selected" type="button"></button></div>
-<p id="note" class="muted"></p><p id="message" role="status" aria-live="polite"></p><div id="board" class="board"></div></main>
-<script src="boutique-board.js"></script></body></html>
+<p id="note" class="muted"></p><p id="message" role="status" aria-live="polite"></p><div id="export-result" class="export-outlet"></div><div id="board" class="board"></div></main>
+<script src="export-bar.js"></script><script src="boutique-board.js"></script></body></html>

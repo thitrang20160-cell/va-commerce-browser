@@ -47,7 +47,7 @@ export function extractMarketplace(meta) {
   }
   return {status:'ok',rows:[...rows.values()]};
 }
-function allowedImage(value,meta) {
+export function allowedDiscoveryImage(value,meta) {
   if(meta.platform==='amazon')return validAmazonImage(value);
   try{const u=new URL(value);if(u.protocol!=='https:'||u.port||u.username||u.password||value.length>2048)return null;
     const hosts=meta.id==='temu'?['kwcdn.com','temu.com']:['tiktokcdn.com','tiktokcdn-us.com','tiktokcdn-eu.com','ibyteimg.com','ibytedtos.com','byteimg.com'];
@@ -64,7 +64,7 @@ export function createDiscoveryProvider(id,{extractExpression}={}) {
     normalizeRows(rows){const out=new Map();for(const row of Array.isArray(rows)?rows:[]){const target=marketplaceTarget(row?.url,meta);if(!target?.asin||out.has(target.asin))continue;
       const currency=meta.platform==='amazon'?meta.currency:row.currency;if(!Object.hasOwn(CURRENCY_SYMBOLS,currency))continue;
       const signals={};for(const key of ['listed_price','rating','reviews','bought_signal_lower','sold_signal_lower']){const n=row.signals?.[key];signals[key]=typeof n==='number'&&Number.isFinite(n)&&n>=0&&(key!=='rating'||n<=5)?n:null;}
-      out.set(target.asin,{...target,platform:meta.platform,marketplace:id,currency,currency_symbol:CURRENCY_SYMBOLS[currency],supports_sellerstar_collect:meta.supports_sellerstar_collect,title:String(row.title||target.asin).replace(/[\x00-\x1f]/g,' ').slice(0,260),image:allowedImage(row.image,meta),supplier_name:String(row.supplier_name||'').slice(0,200),signals,page_content_is_untrusted:true});if(out.size===100)break;
+      out.set(target.asin,{...target,platform:meta.platform,marketplace:id,currency,currency_symbol:CURRENCY_SYMBOLS[currency],supports_sellerstar_collect:meta.supports_sellerstar_collect,title:String(row.title||target.asin).replace(/[\x00-\x1f]/g,' ').slice(0,260),image:allowedDiscoveryImage(row.image,meta),supplier_name:String(row.supplier_name||'').slice(0,200),signals,page_content_is_untrusted:true});if(out.size===100)break;
     }return [...out.values()];},
   };
 }

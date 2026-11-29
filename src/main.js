@@ -26,6 +26,8 @@ import { createSafeSellDesignProvider } from './product-hub.js';
 import { extractSourcingQuoteDocument, sourcingPageKind } from './sourcing-quote.js';
 import { exportBoutiqueReview } from './report-exporter.js';
 import { buildDifferentiationMatrix } from './differentiation.js';
+import {EXPORT_COMMANDS,resolveManagedExport,recordLocalExport,runExportAction,safeOpenExtension} from './export-actions.js';
+import {PREVIEW_COMMANDS,resolvePreviewRequest,resolveDraftPreview} from './preview.js';
 
 const here = app.isPackaged ? path.join(physicalRuntimeRoot(app.getAppPath()),'src') : path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.dirname(here);
@@ -69,8 +71,10 @@ let hubProbeTimer;
 let updater;
 let asinMonitor;
 let monitorWindow;
+let previewWindow,previewRequest,previewId;
+const fileEffects={openPath:file=>shell.openPath(file),showItemInFolder:file=>shell.showItemInFolder(file),writeText:value=>clipboard.writeText(value)};
 // Node-only inspection for isolated source tests; never exposed through IPC or packaged builds.
-export function desktopTestRuntime(){if(app.isPackaged)throw Error('PACKAGED_TEST_ACCESS_DENIED');return {engine,depManager,updater,asinMonitor};}
+export function desktopTestRuntime(){if(app.isPackaged)throw Error('PACKAGED_TEST_ACCESS_DENIED');return {engine,depManager,updater,asinMonitor,fileEffects};}
 const depManager = new DependencyManager(dataDir);
 const runtimePath = path.join(dataDir, 'runtime.json');
 
@@ -195,6 +199,15 @@ function pushDiscoveryModalState() {
   }
 }
 
+function previewState(){try{return {locale:engine.locale,theme:engine.theme,preview_id:previewId,preview:resolvePreviewRequest(previewRequest,{items:engine.sop.snapshot().boutique.items,monitors:asinMonitor.snapshot().items,roots:engine.managedExportRoots})};}catch{return {locale:engine.locale,theme:engine.theme,preview_id:previewId,error:'PREVIEW_SOURCE_UNAVAILABLE'};}}
+function openPreview(request){
+  const data=resolvePreviewRequest(request,{items:engine.sop.snapshot().boutique.items,monitors:asinMonitor.snapshot().items,roots:engine.managedExportRoots});
+  previewRequest=data.type==='image'?{type:'image',item:data}:data.type==='monitor_trend'?{type:data.type,key:data.key,metric:data.metric}:{type:data.type,asin:data.asin};previewId=randomUUID();
+  if(previewWindow&&!previewWindow.isDestroyed()){previewWindow.webContents.send('browser-state',previewState());previewWindow.show();previewWindow.focus();return {open:true};}
+  previewWindow=new BrowserWindow({parent:window,width:1120,height:780,minWidth:720,minHeight:540,show:false,autoHideMenuBar:true,backgroundColor:engine.theme==='light'?'#f7f6f3':'#252523',webPreferences:{preload:path.join(here,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  previewWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));previewWindow.webContents.on('will-navigate',e=>e.preventDefault());previewWindow.once('ready-to-show',()=>previewWindow?.show());previewWindow.on('closed',()=>{previewWindow=null;previewRequest=null;});
+  void previewWindow.loadFile(path.join(here,'ui','preview-modal.html'));return {open:true};
+}
 function monitorState() { return {locale:engine.locale,theme:engine.theme,monitor:asinMonitor.snapshot()}; }
 function openMonitor() {
   if(monitorWindow&&!monitorWindow.isDestroyed()){monitorWindow.show();monitorWindow.focus();return {open:true};}
@@ -326,7 +339,9 @@ app.whenReady().then(async () => {
     if(boutiqueBoard&&!boutiqueBoard.isDestroyed())boutiqueBoard.webContents.send('browser-state',boardState());
     if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.webContents.send('browser-state',{locale:engine.locale,theme:engine.theme});
     if(monitorWindow&&!monitorWindow.isDestroyed())monitorWindow.webContents.send('browser-state',monitorState());
+    if(previewWindow&&!previewWindow.isDestroyed())previewWindow.webContents.send('browser-state',previewState());
   }, { mode, locale, theme, plugins, sellerStar: extensionContext.sellerStar ?? null });
+  engine.managedExportRoots=[downloadDir,...['exports','VA-Reviews','VA-Model-Drafts','VA-Boutique-Reports','sample-drafts'].map(dir=>path.join(dataDir,dir))];
 
   window.on('resize', () => engine.layout());
   window.on('maximize', () => engine.layout());
@@ -337,6 +352,7 @@ app.whenReady().then(async () => {
   installEditMenu(window, window.webContents, () => true, () => engine.locale);
 
   const MODAL_ALLOWED_COMMANDS = new Set([
+    ...EXPORT_COMMANDS,
     'mcp-connector-info',
     'mcp-connector-install',
     'mcp-connector-uninstall',
@@ -357,6 +373,7 @@ app.whenReady().then(async () => {
   ]);
 
   const DISCOVERY_MODAL_COMMANDS = new Set([
+    ...EXPORT_COMMANDS,'preview-open',
     'sop-autopilot-start', 'sop-autopilot-control', 'sop-autopilot-status',
     'discovery-modal-data',
     'discovery-modal-close',
@@ -374,7 +391,7 @@ app.whenReady().then(async () => {
     'sop-ip-check',
   ]);
   const ONBOARDING_COMMANDS=new Set(['onboarding-data','onboarding-mode','onboarding-sample','onboarding-remove-sample','onboarding-finish','onboarding-environment','onboarding-open-mcp']);
-  const BOARD_COMMANDS=new Set(['boutique-board-data','boutique-board-update','boutique-board-select','boutique-board-close','sop-boutique-export-html','sop-boutique-export-pdf']);
+  const BOARD_COMMANDS=new Set([...EXPORT_COMMANDS,'boutique-board-data','boutique-board-update','boutique-board-select','boutique-board-close','sop-boutique-export-html','sop-boutique-export-pdf']);
 
   ipcMain.handle('browser-ui', async (event, command, payload = {}) => {
     const isMainSender = event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame;
@@ -385,15 +402,32 @@ app.whenReady().then(async () => {
     const isBoardSender=Boolean(boutiqueBoard&&!boutiqueBoard.isDestroyed()&&event.sender===boutiqueBoard.webContents&&event.senderFrame===boutiqueBoard.webContents.mainFrame);
     const isOnboardingSender=Boolean(onboardingWindow&&!onboardingWindow.isDestroyed()&&event.sender===onboardingWindow.webContents&&event.senderFrame===onboardingWindow.webContents.mainFrame);
     const isMonitorSender=Boolean(monitorWindow&&!monitorWindow.isDestroyed()&&event.sender===monitorWindow.webContents&&event.senderFrame===monitorWindow.webContents.mainFrame);
+    const isPreviewSender=Boolean(previewWindow&&!previewWindow.isDestroyed()&&event.sender===previewWindow.webContents&&event.senderFrame===previewWindow.webContents.mainFrame);
     if (!isMainSender && !(isOnboardingSender&&ONBOARDING_COMMANDS.has(command)) && !(isModalSender && MODAL_ALLOWED_COMMANDS.has(command)) &&
-        !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command)) && !(isBoardSender&&BOARD_COMMANDS.has(command)) && !(isMonitorSender&&MONITOR_COMMANDS.has(command))) {
+        !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command)) && !(isBoardSender&&BOARD_COMMANDS.has(command)) && !(isMonitorSender&&MONITOR_COMMANDS.has(command)) && !(isPreviewSender&&PREVIEW_COMMANDS.has(command))) {
       throw new Error('Invalid UI sender');
     }
 
+    if(isPreviewSender){
+      if(['cad-read-stl','cad-render-views'].includes(command)&&(!previewRequest?.type.startsWith('cad_')||payload.asin!==previewRequest.asin))throw Error('PREVIEW_COMMAND_DENIED');
+      if(command==='monitor-export'&&(previewRequest?.type!=='monitor_trend'||payload.key!==previewRequest.key))throw Error('PREVIEW_COMMAND_DENIED');
+    }
     return executeUi(command, payload);
   });
 
   async function executeUi(command, payload = {}) {
+    const result=await dispatchUi(command,payload);
+    if(['sop-boutique-export-html','sop-boutique-export-pdf','sop-boutique-export','sop-boutique-export-brief','cad-render-views','monitor-export','discovery-export','dep-diagnostics'].includes(command)&&result?.path){
+      const row=recordLocalExport(engine,result.path,command);if(result.json_path)recordLocalExport(engine,result.json_path,command);
+      return {...result,path:row.path,filename:row.filename,export_id:row.id};
+    }
+    return result;
+  }
+  async function dispatchUi(command, payload = {}) {
+    if(EXPORT_COMMANDS.has(command))return runExportAction(command,payload.path,{roots:engine.managedExportRoots,effects:fileEffects});
+    if(command==='preview-open')return openPreview(payload);
+    if(command==='preview-data')return previewState();
+    if(command==='preview-close'){const target=previewWindow;setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);return {closed:true};}
     if(command==='monitor-open')return openMonitor();
     if(command==='monitor-data')return monitorState();
     if(command==='monitor-add'){
@@ -445,7 +479,7 @@ app.whenReady().then(async () => {
 
     if(command==='boutique-board-open')return openBoutiqueBoard();
     if(command==='boutique-board-data')return boardState();
-    if(command==='boutique-board-close'){boutiqueBoard?.close();return {closed:true};}
+    if(command==='boutique-board-close'){const target=boutiqueBoard;setTimeout(()=>{if(target&&!target.isDestroyed())target.close();},50);return {closed:true};}
     if(command==='boutique-board-update'){
       const patch={...(payload.stage!==undefined?{stage:payload.stage}:{}),...(typeof payload.archived==='boolean'?{archived:payload.archived}:{})};
       const sop=engine.sop.updateBoutiqueItem(payload.asin,patch);engine.emit();return {sop};
@@ -581,7 +615,7 @@ app.whenReady().then(async () => {
       engine.emit();
       return result;
     }
-    if (command === 'sop-boutique-export-brief') {
+    if (command === 'sop-boutique-export-brief'||command==='sop-boutique-export') {
       return engine.sop.exportBrief(downloadDir || dataDir);
     }
     if (command === 'sop-open-boutique-workbench') {
@@ -841,14 +875,13 @@ app.whenReady().then(async () => {
       clipboard.writeText(text);
       return { copied: true };
     }
-    if (command === 'sop-cad-open-folder') {
-      const dir = path.resolve(String(payload?.dir || ''));
-      const allowedRoots = [path.resolve(downloadDir || dataDir), path.resolve(dataDir)];
-      if (!allowedRoots.some(r => dir === r || dir.startsWith(r + path.sep)) || !fs.existsSync(dir)) {
-        throw new Error('草稿目录不可访问。');
-      }
-      await shell.openPath(dir);
-      return { opened: true, dir };
+    if (command === 'sop-cad-open-folder'||command==='sop-cad-copy-folder') {
+      const item=engine.sop.snapshot().boutique.items.find(i=>payload.asin?i.asin===payload.asin:i.model_draft?.files?.dir===payload.dir);
+      // A superseded draft remains a valid local engineering package to locate.
+      // Interactive previews still require the current, non-stale draft.
+      const {folder}=resolveDraftPreview(item&&{...item,model_stale:false},engine.managedExportRoots);
+      if(command==='sop-cad-copy-folder'){await fileEffects.writeText(folder);return {copied:true,dir:folder};}
+      const error=await fileEffects.openPath(folder);if(error)throw Error('EXPORT_OPEN_FAILED');return {opened:true,dir:folder};
     }
 
     if (command === 'mcp-connector-open') return openMcpModal(payload?.tab || null);
@@ -886,11 +919,10 @@ app.whenReady().then(async () => {
       engine.layout();
       return { chrome_layout: engine.chromeLayout() };
     }
-    if (command === 'download-reveal') {
+    if (['download-open','download-reveal','download-copy-path'].includes(command)) {
       const file = engine.downloads.find(row => row.id === payload.id);
-      if (!file || file.state !== 'completed' || !fs.existsSync(file.path)) throw new Error('下载文件不存在或尚未完成。');
-      shell.showItemInFolder(file.path);
-      return { shown: true };
+      if (!file || file.state !== 'completed') throw new Error('EXPORT_PATH_DENIED');
+      return runExportAction(command.replace('download-','export-'),file.path,{roots:engine.managedExportRoots,effects:fileEffects});
     }
     if (command === 'pause') { engine.pause(); return engine.state(); }
     if (command === 'resume') { engine.resume(); return engine.state(); }
@@ -969,7 +1001,7 @@ app.whenReady().then(async () => {
     const destination = path.join(downloadDir, Date.now() + '-' + filename);
     item.setSavePath(destination);
     const tab = [...engine.tabs.values()].find(tab => tab.view.webContents === contents);
-    const record = { id: randomBytes(8).toString('hex'), tab_id: tab?.id ?? null, filename, path: destination, state: 'progressing' };
+    const record = { id: randomBytes(8).toString('hex'), tab_id: tab?.id ?? null, filename, path: destination, state: 'progressing',can_open:safeOpenExtension(destination) };
     engine.downloads.push(record);
     engine.emit();
     item.once('done', (_ev, state) => { record.state = state; engine.emit(); });
@@ -1012,6 +1044,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
+  if(previewWindow&&!previewWindow.isDestroyed())previewWindow.destroy();
   asinMonitor?.close();if(monitorWindow&&!monitorWindow.isDestroyed())monitorWindow.destroy();
   updater?.close();clearInterval(hubProbeTimer);if(onboardingWindow&&!onboardingWindow.isDestroyed())onboardingWindow.destroy();
   if (mcpModal && !mcpModal.isDestroyed()) mcpModal.destroy();

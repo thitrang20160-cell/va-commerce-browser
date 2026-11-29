@@ -6,7 +6,7 @@
   <title>MCP Connectors</title>
   <link rel="stylesheet" href="mcp-modal.css">
   <link rel="stylesheet" href="workspace-theme.css">
-</head>
+<link rel="stylesheet" href="export-bar.css"></head>
 <body>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <header class="dialog-header">
@@ -122,6 +122,7 @@
       </div>
     </main>
 
+    <div id="export-result" class="export-outlet"></div>
     <footer class="dialog-footer">
       <div id="footer-status" class="footer-status" role="status">修改前自动备份原配置文件 · 仅限本机 127.0.0.1 访问</div>
       <div class="footer-actions">
@@ -131,6 +132,6 @@
     </footer>
   </div>
 
-  <script src="mcp-modal.js"></script>
+  <script src="export-bar.js"></script><script src="mcp-modal.js"></script>
 </body>
 </html>

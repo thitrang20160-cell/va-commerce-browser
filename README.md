@@ -1,4 +1,12 @@
-# VA 电商AI浏览器 · VA Commerce Browser (`v1.2.0`)
+# VA 电商AI浏览器 · VA Commerce Browser (`v1.2.1`)
+
+## Export actions and expanded previews (v1.2.1)
+
+Eight export/download surfaces provide **Open / Show in folder / Copy path**, including review HTML/PDF, CAD render PNG, monitoring/discovery CSV/JSON, project briefs and redacted diagnostics. Local exports also appear in Downloads. Direct opening is restricted to approved document/data formats; scripts, executables, links and paths outside managed folders are denied.
+
+Use **Expand** (or double-click the CAD view) for an independent window: interactive STL with 3D/blueprint switching and PNG export; inert blueprint SVG zoom/pan; approved product-CDN images; or offline price/BSR/offers trends with full history and CSV/JSON export. Both languages and themes follow the application. No external MCP tool is added (still exactly 29). No live marketplace or paid API is needed for the isolated acceptance tests.
+
+八处导出/下载统一提供「直接打开 / 打开文件夹 / 复制路径」，本地导出自动进入下载列表。模型、蓝图、商品大图与巡检趋势可在独立窗口放大查看，支持中英文与亮暗主题。工程包可打开或复制目录；过期模型仍可定位文件，但交互预览需重新生成当前草稿。安全校验拒绝目录穿越、符号链接与危险可执行文件。
 
 ## Daily product monitor (v1.2.0)
 
