@@ -630,8 +630,8 @@ export function generateModelDraft(rawInput = {}, outRootDir) {
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const folderName = `va-model-draft-${(spec.asin || spec.template).replace(/[^A-Za-z0-9_-]/g, '')}-${stamp}`;
-  const dir = path.join(outRootDir, folderName);
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(outRootDir, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(outRootDir, folderName + '-'));
 
   const files = {
     dir,
@@ -727,6 +727,8 @@ export function applyCadQueryCompileResult(draft, occtResult) {
     ...draft,
     source: 'cadquery_occt',
     kernel: 'cadquery_occt',
+    render: null,
+    design_recheck: null,
     cadquery_version: occtResult.cadquery_version || 'ok',
     dfm: nextDfm,
     files: {

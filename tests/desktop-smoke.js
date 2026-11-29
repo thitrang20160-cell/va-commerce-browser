@@ -15,7 +15,7 @@ test('Desktop MCP reads two background tabs and preserves the active tab', { tim
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'va-browser-smoke-'));
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  const browser = spawn(electron, [root, '--data-dir', profile, '--port', '0', '--test-minimize'],
+  const browser = spawn(electron, [root, '--disable-gpu', '--user-data-dir=' + profile, '--data-dir', profile, '--port', '0', '--test-minimize'],
     { env, stdio: 'ignore', windowsHide: true });
   const client = new Client({ name: 'va-browser-smoke', version: '1' });
   const call = async (name, args = {}) => {

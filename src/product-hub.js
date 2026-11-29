@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -196,6 +197,36 @@ export async function testHubMcp(cfg) {
   const listed = await withMcpClient(cfg, c => c.listTools(), { timeoutMs: 15000 });
   const tools = (listed?.tools || []).map(t => t.name);
   return { ok: true, count: tools.length, tools, latency_ms: Date.now() - t0 };
+}
+
+// Design-only image upload via the existing SafeSellAI website MCP bridge.
+// No store_audit fallback: that endpoint also runs text dimensions and changes billing scope.
+export function createSafeSellDesignProvider(cfg, callOverride = null) {
+  const call = callOverride || ((name, args) => withMcpClient(cfg, async client => {
+    const res = await client.callTool({ name, arguments: args });
+    const parsed = parseMcpToolJson(res);
+    if (res?.isError || !parsed || (parsed.status && parsed.status >= 400)) throw new Error('CAD_SAFESELL_REQUEST_FAILED');
+    return parsed;
+  }, { timeoutMs: 180000 }));
+  return {
+    identity: createHash('sha256').update(JSON.stringify([cfg.url, cfg.token || ''])).digest('hex'),
+    async quote() {
+      const catalog = await call('website_tools', { feature: 'patents' });
+      if (!(catalog.operations || []).some(o => o.path === '/api/patents/ai-image-search' && o.method === 'POST')) throw new Error('CAD_DESIGN_UPLOAD_UNAVAILABLE');
+      const res = await call('get_balance', {}); const data = res.data || res;
+      const cost = data.pricing?.imageCheckBatch, balance = data.totalRemaining;
+      if (typeof cost !== 'number' || typeof balance !== 'number') throw new Error('CAD_PRICE_UNAVAILABLE');
+      return { cost, balance };
+    },
+    async scan({ image, category }) {
+      const res = await call('website_request', { method: 'POST', path: '/api/patents/ai-image-search',
+        body: { category, patent_types: 'design' },
+        files: [{ field: 'image', name: 'render-iso.png', mimeType: 'image/png', base64: image.replace(/^data:image\/png;base64,/, '') }] });
+      const data = res.data || res;
+      const scanned = data.scanned !== false && ['clip', 'v5_2'].includes(data.routeTaken) && Array.isArray(data.results);
+      return { scanned, matches: data.results || [], source: 'safesellai_mcp_design_image', charged_scoin: data.scoinConsumed ?? null };
+    },
+  };
 }
 
 function parseMcpToolJson(res) {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeImage, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -15,6 +15,8 @@ import { build1688SearchUrl, enrichDistributionItems, runBoutiqueTeardown } from
 import { build1688AgentPrompt, run1688McpSearch, runCadDraftMcp, runSafeSellMcpAudit, runSellerLensMcpAnalyze, testHubMcp } from './product-hub.js';
 import { applyCadQueryCompileResult, generateModelDraft, inferDraftSpec } from './cad-draft-engine.js';
 import { DependencyManager } from './dep-manager.js';
+import { CadReviewService } from './cad-review.js';
+import { createSafeSellDesignProvider } from './product-hub.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.dirname(here);
@@ -50,6 +52,7 @@ let lastDiscoveryFocusAsin = null;
 let engine;
 let service;
 let relay;
+let cadReview;
 const depManager = new DependencyManager(dataDir);
 const runtimePath = path.join(dataDir, 'runtime.json');
 
@@ -304,6 +307,36 @@ app.whenReady().then(async () => {
     if (!isMainSender && !(isModalSender && MODAL_ALLOWED_COMMANDS.has(command)) &&
         !(isDiscoveryModalSender && DISCOVERY_MODAL_COMMANDS.has(command))) {
       throw new Error('Invalid UI sender');
+    }
+
+    if (['cad-read-stl', 'cad-render-views', 'sop-cad-ip-recheck'].includes(command)) {
+      if (!cadReview) cadReview = new CadReviewService({
+        dataDir, sop: engine.sop, roots: [path.join(downloadDir || dataDir, 'VA-Model-Drafts')],
+        paused: () => engine.paused || engine.receiptStore.hasUncertain(), emit: () => engine.emit(),
+        provider: () => {
+          if (!engine.productHub.isConfigured('safesellai')) throw new Error('CAD_SAFESELL_MCP_REQUIRED');
+          return createSafeSellDesignProvider(engine.productHub.getRaw('safesellai'));
+        },
+      });
+      const asin = String(payload.asin || '').trim().toUpperCase();
+      if (command === 'cad-read-stl') return cadReview.read(asin);
+      if (command === 'cad-render-views') {
+        return cadReview.render(asin, async base64 => {
+          const renderer = new BrowserWindow({ show: false, width: 1024, height: 768,
+            webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'cad-offline-render' } });
+          renderer.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+          renderer.webContents.on('will-navigate', e => e.preventDefault());
+          try {
+            await renderer.loadFile(path.join(here, 'ui', 'cad-render.html'));
+            const uri = await renderer.webContents.executeJavaScript(`VaStl.renderToPng(${JSON.stringify(base64)})`);
+            const image = nativeImage.createFromDataURL(uri);
+            if (image.isEmpty() || image.getSize().width !== 1024 || image.getSize().height !== 768) throw new Error('CAD_RENDER_INVALID');
+            return image.toPNG();
+          } finally { renderer.destroy(); }
+        });
+      }
+      if (payload.approved !== true) return cadReview.prepare(asin, payload.category);
+      return cadReview.run({ ...payload, asin });
     }
 
     if (command === 'discovery-modal-open') return openDiscoveryModal(payload?.result || null, payload?.focus_asin || null);

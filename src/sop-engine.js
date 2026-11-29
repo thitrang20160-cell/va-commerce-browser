@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { designRecheckMarkdown } from './cad-review.js';
 
 export const DEFAULT_BRAND_BLOCKLIST = [
   'apple', 'iphone', 'ipad', 'airpods', 'nike', 'adidas', 'disney', 'marvel', 'lego',
@@ -308,6 +309,7 @@ export function formatBoutiqueBriefMarkdown(project = {}) {
       const dfm = md.dfm || {};
       lines.push(`- **📐 定制模型草稿 (Model Draft)**: ${sp.template_name || sp.template} · \`${sp.length_mm}×${sp.width_mm}×${sp.height_mm}mm\` (壁厚 \`${sp.wall_mm}mm\` / 拔模 \`${sp.draft_deg}°\`) · 测算净重 **\`${dfm.weight_g}g\`** · DFM **\`${dfm.status_label}\`** · FBA \`${dfm.fba_tier}\``);
       if (md.files?.step) lines.push(`  - 工程文件包: \`${md.files.dir}\` (\`.step\` / \`.stl\` / \`.dxf\` / \`.py\` / \`factory-rfq-techpack.md\`)`);
+      lines.push('', designRecheckMarkdown(md.design_recheck), '');
     }
     lines.push(`- **合规与 IP 核查**: ${ipLabel(item.compliance?.status)}${item.compliance?.checks?.length ? ' · 已核项: ' + item.compliance.checks.join(' / ') : ''}${item.compliance?.note ? ' · 备注: ' + item.compliance.note : ''}`);
     if (p.cost_cny > 0) {

@@ -1,7 +1,7 @@
 {
   "name": "va-commerce-browser",
   "productName": "VA Commerce Browser",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "author": "VaMoon Contributors",
   "homepage": "https://github.com/thitrang20160-cell/va-commerce-browser",
   "repository": {
@@ -19,8 +19,9 @@
     "start": "node scripts/start.js",
     "start:cad-mcp": "node scripts/cad-draft-mcp.mjs",
     "setup:mcp": "node scripts/setup-mcp.mjs",
-    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js",
+    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js",
     "test:desktop": "node --test tests/desktop-smoke.js",
+    "test:milestone1": "node tests/milestone-1-electron.cjs --mode oss",
     "dist:win": "npx --yes electron-builder --win --publish never",
     "dist:mac": "npx --yes electron-builder --mac --publish never",
     "dist:linux": "npx --yes electron-builder --linux --publish never"

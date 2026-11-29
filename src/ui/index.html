@@ -60,7 +60,7 @@
   </form>
 </nav>
 
-<aside>
+<aside id="studio">
   <div class="sop-topbar" role="group" aria-label="SOP Mode">
     <button id="sop-mode-boutique" class="sop-top-btn active" type="button">💎 Boutique</button>
     <button id="sop-mode-distribution" class="sop-top-btn" type="button">⚡ Distribute</button>
@@ -210,6 +210,7 @@
         <div class="section-head">
           <h2>💎 Boutique Hub (<span id="boutique-count">0</span>)</h2>
           <div class="bt-src-btns">
+            <button id="bt-focus-toggle" type="button" class="mini-pill-btn">展开全部</button>
             <button id="bt-open-hub" type="button" class="mini-pill-btn">MCP Hub</button>
             <button id="boutique-export-btn" type="button" class="mini-pill-btn mini-pill-accent" disabled>Brief .md</button>
           </div>
@@ -316,6 +317,28 @@
             </div>
             <button id="bt-run-cad" type="button" class="btn-cta-soft bt-full-btn">📐 Generate Model Draft (STEP/STL/DXF)</button>
             <div id="bt-cad-result" class="hub-res-box" hidden>
+              <div class="cad-preview-toolbar" role="group" aria-label="CAD preview">
+                <button id="cad-view-blueprint" type="button">蓝图</button><button id="cad-view-3d" type="button">3D 预览</button><button id="cad-export-png" type="button">导出 PNG</button>
+              </div>
+              <div id="cad-3d-wrap" hidden>
+                <canvas id="cad-stl-canvas" tabindex="0" width="640" height="420"></canvas>
+                <div class="cad-view-presets"><button id="cad-front" type="button">前视</button><button id="cad-top" type="button">顶视</button><button id="cad-iso" type="button">等轴</button></div>
+                <small id="cad-view-help"></small>
+              </div>
+              <p id="cad-view-message" class="status-note" role="status"></p>
+              <div class="cad-review-controls">
+                <label for="cad-review-category" id="cad-category-label">专利检索类目</label>
+                <select id="cad-review-category"><option value="kitchen utensil">厨房用品</option><option value="home furniture">家居 / 家具</option><option value="electronic device">电子产品</option><option value="tool hardware">工具 / 五金</option><option value="pet">宠物用品</option></select>
+                <button id="cad-recheck" type="button" class="btn-cta-soft">🛡 改款图复查外观专利</button>
+              </div>
+              <div id="cad-review-consent" class="dep-consent-box" hidden>
+                <p id="cad-review-disclosure"></p>
+                <label id="cad-budget-label" for="cad-review-budget">本次预算上限（S算力）</label>
+                <input id="cad-review-budget" type="number" min="0" step="1">
+                <div class="cad-review-actions"><button id="cad-review-confirm" type="button" class="btn-cta">确认上传并复查</button><button id="cad-review-cancel" type="button">取消</button></div>
+              </div>
+              <div id="cad-review-result" hidden role="status"></div>
+
               <img id="bt-cad-svg" class="cad-preview-img" alt="Model Draft Blueprint">
               <div class="hub-res-top"><span id="bt-cad-dfm-badge" class="hub-badge is-ok">PASS</span><span id="bt-cad-kernel-badge" class="hub-badge" hidden>OCCT</span><span id="bt-cad-mass" class="hub-meta-mono"></span></div>
               <div id="bt-cad-checks" class="cad-check-list"></div>
@@ -336,7 +359,7 @@
             <div id="bt-1688-handoff-note" class="hub-res-text" hidden></div>
             <details class="bt-bullets-drawer">
               <summary>Profit Quick Calculator</summary>
-              <div id="bt-profit-grid" class="metrics-grid" style="margin-top:6px">
+              <div id="bt-profit-grid" class="metrics-grid">
                 <label>Price $<input data-pfield="sale_price_usd" type="number" min="0" step=".01"></label>
                 <label>Cost ¥<input data-pfield="cost_cny" type="number" min="0" step=".1"></label>
                 <label>Weight kg<input data-pfield="weight_kg" type="number" min="0" step=".05"></label>
@@ -344,7 +367,7 @@
                 <label>FBA $<input data-pfield="fba_fee_usd" type="number" min="0" step=".1"></label>
                 <label>ACOS %<input data-pfield="acos_pct" type="number" min="0" max="100" step="1"></label>
               </div>
-              <div class="bt-kpi-bar" style="margin-top:6px">
+              <div class="bt-kpi-bar">
                 <div><small>Net Profit</small><strong id="bt-kpi-net">—</strong></div>
                 <div><small>Margin</small><strong id="bt-kpi-margin">—</strong></div>
                 <div><small>BE ACOS</small><strong id="bt-kpi-acos">—</strong></div>
@@ -399,6 +422,6 @@
 
 <div id="empty"><h2 data-i18n="emptyHeading">Start Browsing</h2><p data-i18n="emptyHint">Enter a URL above or open a new tab.</p></div>
 <div id="error" role="status" hidden></div>
-<script src="i18n-ui.js"></script><script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="app.js"></script>
+<script src="i18n-ui.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="app.js"></script>
 </body>
 </html>

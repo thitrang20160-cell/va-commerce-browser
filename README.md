@@ -1,4 +1,4 @@
-# VA 电商AI浏览器 · VA Commerce Browser (`v0.10.0`)
+# VA 电商AI浏览器 · VA Commerce Browser (`v0.11.0`)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org/)
@@ -11,6 +11,15 @@
 > **中文简介（VA 电商AI浏览器）**：面向 AI Agent 与跨境电商团队的开源可见桌面浏览器（MIT）。让 Claude Code / Codex / Cursor / Windsurf 通过标准 MCP 共享同一个真实登录浏览器——**后台静默执行不抢前台、多 Agent 分标签页租约隔离、紧凑快照直省 93.5% Token、写操作 SHA-256 幂等回执、本机 FFmpeg/Whisper 读网页视频、客户授权式按需自装隔离运行环境（缺 CadQuery / FFmpeg / Whisper / 1688 依赖时弹窗征得同意→隔离自动安装→装完自动调用）、弹窗式双向产品 MCP 中介、AI 选品图文弹窗画廊、以及「💎 精品模式 / ⚡ 铺货模式」双模式 SOP 工作台**，支持深浅双主题与 **EN / 中文** 一键切换。
 
 ---
+
+## v0.11.0: Focused SOP, offline 3D and design-patent recheck
+
+- **Focused six-step SOP / 六步聚焦**: open the first unfinished step by default, switch using the stepper or compact summary rows, and expand all when needed.
+- **Offline STL / 离线 3D**: drag to rotate, wheel to zoom, front/top/isometric presets, and a 1024×768 `render-iso.png` saved beside the draft. No CDN or added runtime download. Binary and ASCII STL up to 12 MiB / 100,000 triangles are supported.
+- **Design-patent recheck / 改款图复查**: connect your own SafeSellAI MCP in Product Hub. Review the upload disclosure and current Scoin price, then confirm a budget. The client requests design patents only and saves hash-bound results in the model, factory RFQ and brief. Unknown outcomes stop further paid rechecks; repeat completed requests reuse the saved receipt.
+- A gray **Not scanned / 未查成** result never means clearance. Similarity matches require manual review; the result is not a legal opinion. Changing the mesh or exported image invalidates the previous recheck.
+
+Run `npm test` and `npm run test:milestone1` for local contract/desktop checks. Desktop checks use a separate temporary profile and disable GPU. Test scans use a local MCP fixture; they do not certify live provider availability or spend account credits.
 
 ## Pure-Code Product Launch Film (`v0.6.0`)
 

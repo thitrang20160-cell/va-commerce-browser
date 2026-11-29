@@ -9,6 +9,61 @@ function bindSopStudio($, command) {
   let lastSavedTimer = null;
   let pendingCadDep = null;
   let installingCadDep = false;
+  const focus = new VaBoutiqueFocus.FocusState();
+  // The legacy command wrapper swallows errors; the new consent flow must fail closed.
+  const updateCadPreview = bindCadPreview($, (name, payload) => window.browserUI.command(name, payload));
+
+  function applyFocus(item, mode) {
+    const cad = $('bt-step-cad');
+    if (cad && !cad.querySelector('.cad-parameters')) {
+      const details = document.createElement('details'); details.className = 'cad-parameters';
+      const summary = document.createElement('summary'); details.append(summary);
+      for (const child of [...cad.children]) {
+        if (child.id === 'bt-cad-result') break;
+        details.append(child);
+      }
+      cad.prepend(details);
+      const dfm = document.createElement('details'); dfm.className = 'cad-dfm-details';
+      dfm.append(document.createElement('summary')); $('bt-cad-checks').before(dfm); dfm.append($('bt-cad-checks'));
+    }
+    if (cad) for (const details of cad.querySelectorAll('.cad-parameters, .cad-dfm-details')) {
+      details.querySelector('summary').textContent = details.classList.contains('cad-parameters')
+        ? (isEn() ? 'Model parameters & regeneration' : '模型参数与重新建模')
+        : (isEn() ? 'DFM check details' : 'DFM 检查明细');
+      const layout = `${focus.expanded}:${Boolean(item?.model_draft)}`;
+      if (details.dataset.layout !== layout) {
+        details.dataset.layout = layout;
+        details.open = focus.expanded || !item?.model_draft;
+      }
+    }
+    for (const details of document.querySelectorAll('#boutique-detail .bt-bullets-drawer')) {
+      const layout = String(focus.expanded);
+      if (details.dataset.focusLayout !== layout) { details.dataset.focusLayout = layout; details.open = focus.expanded; }
+    }
+    for (const [index, def] of BOUTIQUE_STEPS.entries()) {
+      const card = def.target?.(); if (!card) continue;
+      if (!card.querySelector(':scope > .bt-step-header')) {
+        const body = document.createElement('div'); body.className = 'bt-step-body'; body.id = `bt-focus-body-${index}`;
+        while (card.firstChild) body.append(card.firstChild);
+        const header = document.createElement('button'); header.type = 'button'; header.className = 'bt-step-header';
+        header.setAttribute('aria-controls', body.id); card.append(header, body);
+      }
+      const header = card.querySelector(':scope > .bt-step-header'), body = card.querySelector(':scope > .bt-step-body');
+      const folded = mode === 'boutique' && !focus.expanded && focus.active !== index;
+      header.hidden = mode !== 'boutique'; body.hidden = folded;
+      header.setAttribute('aria-expanded', String(!folded));
+      header.onclick = () => { focus.select(index); applyFocus(item, mode); renderStepper(mode, focus.active); jumpToStep(def); };
+      const label = document.createElement('strong'); label.textContent = isEn() ? def.en : def.zh;
+      const summary = document.createElement('span'); summary.textContent = VaBoutiqueFocus.stepSummary(index, item || {}, state?.locale);
+      header.replaceChildren(label, summary); header.title = label.textContent + ' · ' + summary.textContent;
+      card.classList.toggle('bt-accordion', mode === 'boutique'); card.classList.toggle('is-folded', folded);
+    }
+    if ($('bt-focus-toggle')) {
+      $('bt-focus-toggle').textContent = focus.expanded ? (isEn() ? 'Focus one step' : '聚焦单步') : (isEn() ? 'Expand all' : '展开全部');
+      $('bt-focus-toggle').setAttribute('aria-pressed', String(focus.expanded));
+      $('bt-focus-toggle').onclick = () => { focus.toggle(); applyFocus(item, mode); };
+    }
+  }
 
   if (window.browserUI && typeof window.browserUI.subscribeDepProgress === 'function') {
     window.browserUI.subscribeDepProgress(prog => {
@@ -71,18 +126,17 @@ function bindSopStudio($, command) {
       btn.className = 'sop-step' + (idx < activeStepIndex ? ' is-done' : idx === activeStepIndex ? ' is-now' : '');
       btn.textContent = isEn() ? def.en : def.zh;
       btn.title = isEn() ? 'Click to jump to this step' : '点击直达此步骤';
-      btn.onclick = () => jumpToStep(def);
+      btn.onclick = () => {
+        if (mode === 'boutique') {
+          focus.select(idx);
+          const items = sop().boutique?.items || [];
+          applyFocus(items.find(i => i.asin === sop().boutique?.active_asin) || items[0], mode);
+          renderStepper(mode, focus.active);
+        }
+        jumpToStep(def);
+      };
       return btn;
     }));
-  }
-
-  function calcActiveBoutiqueStep(item) {
-    if (!item) return 0;
-    if (!item.sellerlens && (!item.teardown || item.teardown.status !== 'ok')) return 1;
-    if (!item.compliance || item.compliance.status === 'pending') return 2;
-    if (!item.model_draft) return 3;
-    if (!item.sourcing_handoff && !(Number(item.profit?.cost_cny) > 0)) return 4;
-    return 5;
   }
 
   function calcActiveDistStep() {
@@ -182,6 +236,8 @@ function bindSopStudio($, command) {
     const active = items.find(i => i.asin === activeAsin) || null;
 
     if ($('boutique-count')) $('boutique-count').textContent = String(items.length);
+    if ($('boutique-count')?.parentNode.firstChild) $('boutique-count').parentNode.firstChild.textContent = isEn() ? '💎 Boutique Hub (' : '💎 精品立项池 (';
+    for (const [id, zh, en] of [['bt-open-hub', '产品 Hub', 'Product Hub'], ['boutique-export-btn', '导出立项包 .md', 'Export brief .md'], ['bt-open-url', '商品页 ↗', 'Product page ↗'], ['bt-sl-open', '完整报告 ↗', 'Full report ↗']]) if ($(id)) $(id).textContent = isEn() ? en : zh;
     if ($('boutique-export-btn')) $('boutique-export-btn').disabled = !items.length;
 
     const tabsEl = $('boutique-shortlist');
@@ -259,7 +315,7 @@ function bindSopStudio($, command) {
       vEl.textContent = v;
       vEl.className = 'hub-badge ' + (/GO|A|S/.test(v) && !/NO/.test(v) ? 'is-ok' : /NO|D|REJECT/.test(v) ? 'is-bad' : 'is-warn');
       $('bt-sl-score').textContent = [
-        sl.composite_score != null ? `评分 ${sl.composite_score}` : null,
+        sl.composite_score != null ? `${isEn() ? 'Score' : '评分'} ${sl.composite_score}` : null,
         sl.tier ? `Tier ${sl.tier}` : null,
         sl.aba_rank ? `ABA #${sl.aba_rank}` : null,
       ].filter(Boolean).join(' · ');
@@ -278,7 +334,7 @@ function bindSopStudio($, command) {
     const tdBtn = $('bt-run-teardown');
     if (tdBtn) {
       tdBtn.disabled = busyTeardown || Boolean(state?.paused);
-      tdBtn.textContent = busyTeardown ? '读取中…' : (active.teardown?.status === 'ok' ? '↻ 重读本页' : '读取本页基础信息');
+      tdBtn.textContent = busyTeardown ? (isEn() ? 'Reading…' : '读取中…') : (active.teardown?.status === 'ok' ? (isEn() ? '↻ Refresh page' : '↻ 重读本页') : (isEn() ? 'Read page details' : '读取本页基础信息'));
       tdBtn.onclick = async () => {
         if (busyTeardown) return;
         busyTeardown = true;
@@ -297,7 +353,8 @@ function bindSopStudio($, command) {
     const td = active.teardown;
     if (tdBox && td && td.status === 'ok') {
       tdBox.hidden = false;
-      $('bt-td-facts').textContent = [td.brand ? `品牌: ${td.brand}` : null, `变体: ${td.variant_count || 1}`, td.has_video ? '🎬 含主图视频' : '无主图视频'].filter(Boolean).join(' · ');
+      $('bt-td-facts').textContent = [td.brand ? `${isEn() ? 'Brand' : '品牌'}: ${td.brand}` : null, `${isEn() ? 'Variants' : '变体'}: ${td.variant_count || 1}`, td.has_video ? (isEn() ? '🎬 Video available' : '🎬 含主图视频') : (isEn() ? 'No product video' : '无主图视频')].filter(Boolean).join(' · ');
+      $('bt-td-bullets').closest('details').querySelector('summary').textContent = isEn() ? 'Feature bullets' : '查看竞品五点卖点';
       const pains = td.pain_points?.themes || [];
       $('bt-td-pains').replaceChildren(...pains.map(p => Object.assign(document.createElement('span'), { className: 'bt-pain-tag', textContent: `${p.label} (${p.hits})` })));
       $('bt-td-bullets').replaceChildren(...(td.bullets || []).slice(0, 5).map(b => Object.assign(document.createElement('li'), { textContent: b })));
@@ -343,7 +400,9 @@ function bindSopStudio($, command) {
       ipBox.hidden = false;
       const vEl = $('bt-ip-verdict');
       vEl.textContent = ip.verdict || '—';
-      vEl.className = 'hub-badge ' + (ip.verdict === '可上' ? 'is-ok' : ip.verdict === '命中风险' ? 'is-bad' : 'is-warn');
+      const incomplete = !Object.keys(ip.dims || {}).length || Object.values(ip.dims).some(d => d.scanned !== true);
+      if (incomplete) vEl.textContent = isEn() ? 'Not scanned / incomplete' : '未查成 / 未完成';
+      vEl.className = 'hub-badge ' + (incomplete ? 'is-unscanned' : ip.verdict === '可上' ? 'is-ok' : ip.verdict === '命中风险' ? 'is-bad' : 'is-warn');
       $('bt-ip-source').textContent = (ip.source === 'safesellai_mcp' ? 'SafeSellAI MCP' : '塞星·SafeSellAI')
         + (ip.charged_scoin ? ` · ${ip.charged_scoin} S` : '');
 
@@ -582,7 +641,9 @@ function bindSopStudio($, command) {
           kBadge.hidden = true;
         }
       }
-      $('bt-cad-mass').textContent = `${dfm.weight_g ?? '—'}g · ¥${dfm.est_material_cny ?? '—'}料 · ${dfm.fba_tier || ''}`;
+      $('bt-cad-mass').textContent = `${dfm.weight_g ?? '—'}g · ¥${dfm.est_material_cny ?? '—'}${isEn() ? ' material' : '料'} · ${dfm.fba_tier || ''}`;
+      const cadCaveat = cadBox.querySelector(':scope > .hub-caveat');
+      if (cadCaveat) cadCaveat.textContent = isEn() ? '⚠ Engineering draft: require factory DFM sign-off before tooling deposit; recheck the redesigned image for design patents.' : '⚠ 工程模型草稿：正式付开模定金前请由模具厂复核分型面/缩水率，并用改款图复查外观专利。';
       $('bt-cad-checks').replaceChildren(...(dfm.checks || []).map(c => {
         const row = document.createElement('div');
         row.className = 'cad-check-item' + (c.ok ? ' is-ok' : ' is-warn');
@@ -737,10 +798,13 @@ function bindSopStudio($, command) {
     if ($('sop-mode-distribution')) $('sop-mode-distribution').classList.toggle('active', mode === 'distribution');
 
     const activeBoutique = (cur.boutique?.items || []).find(i => i.asin === cur.boutique?.active_asin) || cur.boutique?.items?.[0] || null;
-    renderStepper(mode, mode === 'boutique' ? calcActiveBoutiqueStep(activeBoutique) : calcActiveDistStep());
+    focus.update(activeBoutique);
+    renderStepper(mode, mode === 'boutique' ? focus.active : calcActiveDistStep());
     updatePresets(mode);
     renderDistributionCard();
     renderBoutiqueCard();
+    applyFocus(activeBoutique, mode);
+    updateCadPreview(activeBoutique, nextState?.locale || 'zh-CN');
 
     if (nextState?._focus_view === 'boutique' && typeof window.switchStudio === 'function') {
       window.switchStudio('discovery');
