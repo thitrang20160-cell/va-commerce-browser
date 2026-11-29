@@ -150,6 +150,18 @@ node scripts/setup-mcp.mjs --client cline
 node scripts/setup-mcp.mjs --client codex
 ```
 
+### Google Antigravity Plugin (`antigravity-plugin/`)
+
+This repository also ships a self-contained, zero-dependency Antigravity plugin bundle under [`antigravity-plugin/`](./antigravity-plugin) (`plugin.json`, cross-platform loopback MCP bridge, `/va-commerce-browser` workflow skill, and safety guardrails):
+
+```bash
+# Validate locally against the official Antigravity plugin schema
+agy plugin validate --strict ./antigravity-plugin
+
+# Install directly into your local Antigravity profile
+agy plugin install ./antigravity-plugin
+```
+
 Or configure any MCP client manually:
 
 ```json

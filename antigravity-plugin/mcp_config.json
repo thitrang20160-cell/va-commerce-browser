@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "browser": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/va-browser-mcp-bridge.mjs"
+      ]
+    }
+  }
+}

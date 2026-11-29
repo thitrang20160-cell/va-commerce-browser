@@ -19,7 +19,7 @@
     "start": "node scripts/start.js",
     "start:cad-mcp": "node scripts/cad-draft-mcp.mjs",
     "setup:mcp": "node scripts/setup-mcp.mjs",
-    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js tests/sop-autopilot.js tests/sop-autopilot-providers.js tests/sop-autopilot-mcp.js tests/milestone-3.js tests/report-exporter.js tests/milestone-4.js tests/milestone-5.js tests/milestone-6-plugins.js tests/asin-monitor.js tests/export-actions.js",
+    "test": "node --test tests/oss-core.js tests/product-discovery.js tests/sop-engine.js tests/product-hub.js tests/cad-draft.js tests/dep-manager.js tests/milestone-1.js tests/cad-review-mcp.js tests/sop-autopilot.js tests/sop-autopilot-providers.js tests/sop-autopilot-mcp.js tests/milestone-3.js tests/report-exporter.js tests/milestone-4.js tests/milestone-5.js tests/milestone-6-plugins.js tests/asin-monitor.js tests/export-actions.js tests/antigravity-plugin.js",
     "test:ux": "node tests/v121-ux-electron.cjs --mode oss",
     "test:monitor": "node tests/milestone-6-monitor-electron.cjs --mode oss",
     "test:milestone6": "node tests/milestone-6-plugins-electron.cjs --mode oss",

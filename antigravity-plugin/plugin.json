@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "va-commerce-browser",
+  "displayName": "VA Commerce Browser",
+  "version": "1.2.1",
+  "description": "Visible desktop browser for e-commerce AI agents: share real logins, background tabs, compact snapshots, 9-marketplace discovery, and ASIN monitoring.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check open tabs in VA Commerce Browser and inspect the current product page",
+    "Run multi-marketplace product discovery in VA Commerce Browser and summarize top candidates",
+    "Read the active product video transcript and check recent price or BSR alerts"
+  ],
+  "author": {
+    "name": "VA Commerce Browser Contributors",
+    "url": "https://github.com/thitrang20160-cell/va-commerce-browser"
+  },
+  "homepage": "https://github.com/thitrang20160-cell/va-commerce-browser",
+  "repository": "https://github.com/thitrang20160-cell/va-commerce-browser",
+  "license": "MIT",
+  "keywords": [
+    "browser",
+    "ecommerce",
+    "mcp",
+    "amazon",
+    "tiktok-shop",
+    "temu",
+    "product-research",
+    "automation"
+  ]
+}
