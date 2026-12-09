@@ -8,7 +8,7 @@
     "type": "git",
     "url": "https://github.com/thitrang20160-cell/va-commerce-browser.git"
   },
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "description": "Open-source visible desktop browser with shared MCP access, tab leases, idempotent receipts, video reading, and pluggable site extractors",
   "type": "module",
   "main": "src/main.js",

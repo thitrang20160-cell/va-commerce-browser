@@ -36,7 +36,7 @@ test('Antigravity Marketplace plugin manifest, structure, skill, rules, and MCP 
   assert.ok(manifest.author?.name && /^https:\/\//.test(manifest.author?.url || ''));
   assert.match(manifest.homepage, /^https:\/\//);
   assert.match(manifest.repository, /^https:\/\//);
-  assert.equal(manifest.license, 'MIT');
+  assert.equal(manifest.license, 'AGPL-3.0-only');
 
   // Logo must be bundled locally as relative path
   assert.ok(!path.isAbsolute(manifest.logo) && !manifest.logo.includes('://'));

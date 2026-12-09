@@ -22,7 +22,7 @@ Cards, gallery, reasons, CSV/JSON and boutique reports preserve origin and nativ
 
 All origins reuse boutique shortlists, CAD drafts, 1688 prompts and offline reports. For a non-USD reference, explicitly enter a USD planning price before using the existing US/FBA economics model. Only Amazon US is supported by the current SellerStar collection pipeline; other origins cannot be selected or automatically submitted. Multi-marketplace shortlist ASIN conflicts are reported rather than overwriting existing work. Live platform access, local fee schedules are outside this release's local fixture acceptance. See [plugin contract](docs/PLUGIN_GUIDE.md) and [acceptance boundaries](docs/MILESTONE_6_PLUGINS_ACCEPTANCE.md).
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
+[![License: AGPL-3.0-only | Commercial](https://img.shields.io/badge/License-AGPL--3.0--only%20%7C%20Commercial-14b8a6.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org/)
 [![MCP Tools](https://img.shields.io/badge/MCP-29%20Standard%20Tools-195f68.svg)](#complete-mcp-toolset-29-tools)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f172a.svg)](https://github.com/thitrang20160-cell/va-commerce-browser/releases)
@@ -30,7 +30,7 @@ All origins reuse boutique shortlists, CAD drafts, 1688 prompts and offline repo
 
 **One visible desktop browser shared safely across Claude Code, Codex, Cursor, Windsurf, and any MCP client — with persistent real logins, zero-disruption background execution, 180s per-tab agent leases, `-93.5%` compact snapshots, local video reading, SHA-256 idempotent action receipts, built-in 1-click MCP Connectors modal, and a 50-line site extractor plugin host.**
 
-> **中文简介（VA 电商AI浏览器）**：面向 AI Agent 与跨境电商团队的开源可见桌面浏览器（MIT）。让 Claude Code / Codex / Cursor / Windsurf 通过标准 MCP 共享同一个真实登录浏览器——**后台静默执行不抢前台、多 Agent 分标签页租约隔离、紧凑快照直省 93.5% Token、写操作 SHA-256 幂等回执、本机 FFmpeg/Whisper 读网页视频、客户授权式按需自装隔离运行环境（缺 CadQuery / FFmpeg / Whisper / 1688 依赖时弹窗征得同意→隔离自动安装→装完自动调用）、弹窗式双向产品 MCP 中介、AI 选品图文弹窗画廊、以及「💎 精品模式 / ⚡ 铺货模式」双模式 SOP 工作台**，支持深浅双主题与 **EN / 中文** 一键切换。
+> **中文简介（VA 电商AI浏览器）**：面向 AI Agent 与跨境电商团队的开源可见桌面浏览器（AGPL-3.0-only + 商业双协议）。让 Claude Code / Codex / Cursor / Windsurf 通过标准 MCP 共享同一个真实登录浏览器——**后台静默执行不抢前台、多 Agent 分标签页租约隔离、紧凑快照直省 93.5% Token、写操作 SHA-256 幂等回执、本机 FFmpeg/Whisper 读网页视频、客户授权式按需自装隔离运行环境（缺 CadQuery / FFmpeg / Whisper / 1688 依赖时弹窗征得同意→隔离自动安装→装完自动调用）、弹窗式双向产品 MCP 中介、AI 选品图文弹窗画廊、以及「💎 精品模式 / ⚡ 铺货模式」双模式 SOP 工作台**，支持深浅双主题与 **EN / 中文** 一键切换。
 
 ---
 
@@ -211,7 +211,7 @@ Add structured MCP tools for any website (Shopify, Hacker News, Jira, GitHub Iss
 
 ## Ecosystem & Commercial Add-ons
 
-The browser kernel, 29-tool MCP protocol, local video reader, rolling receipt ledger, plugin host, and Amazon US read-only discovery plugin are **100% open source under the MIT License**.
+The browser kernel, 29-tool MCP protocol, local video reader, rolling receipt ledger, plugin host, and Amazon US read-only discovery plugin are dual-licensed under **AGPL-3.0-only** ([LICENSE](LICENSE)) and a **Commercial License** ([LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)).
 
 For cross-border e-commerce teams seeking turnkey commercial workflows on top of this kernel:
 - **IP / Trademark / Patent Risk Screening**: Connect **SafeSellAI MCP** to inject verified compliance `risk` evidence directly into `browser_product_discover`.
@@ -228,7 +228,12 @@ npm test
 
 If VA Commerce Browser saves your agents tokens or stops headless browsers from wiping your logins, please consider leaving a **GitHub Star**!
 
-[MIT License](LICENSE)
+## License / 开源与商业双协议
+
+Copyright (c) 2026 **中山万木生光人工智能科技有限公司** (Zhongshan Wanmu Shengguang AI Technology Co., Ltd.).
+
+- **Open Source**: [`AGPL-3.0-only`](LICENSE)
+- **Commercial License**: [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md) (Website: https://zeyuan-xinyi.com/ · Contact: `18025672068@163.com`)
 
 
 ### v0.12.0 SOP Autopilot
