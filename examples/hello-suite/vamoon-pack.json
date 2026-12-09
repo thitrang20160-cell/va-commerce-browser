@@ -1,0 +1,25 @@
+{
+  "schema_version": "vamoon.pack.v1",
+  "id": "research-suite",
+  "name": "Research Notes Suite · 调研笔记套件",
+  "version": "1.0.0",
+  "modules": [
+    "research-notes"
+  ],
+  "profile_templates": [
+    {
+      "id": "research-workspace",
+      "name": "行业调研工作空间 / Research Workspace",
+      "kind": "research.analyst"
+    }
+  ],
+  "default_layout": {
+    "mode": "split-h"
+  },
+  "default_workflows": [
+    {
+      "module_id": "research-notes",
+      "workflow_id": "research.capture-digest"
+    }
+  ]
+}

@@ -70,7 +70,7 @@ function byDefault(videos) {
   return null;
 }
 
-export async function runVideoTool(engine, tab, name, args, client) {
+export async function runVideoTool(engine, tab, name, args, client, controlGuard) {
   const videos = await page(engine, tab, 'list');
   const fallback = byDefault(videos);
   const base = { tab: engine.describe(tab), page_content_is_untrusted: true };
@@ -115,16 +115,19 @@ export async function runVideoTool(engine, tab, name, args, client) {
         throw fault('TIME_NOT_SEEKABLE', 'Requested timestamp is outside the seekable ranges returned by browser_video_list.');
       }
     }
-    engine.requireLease(tab, args, client);
+    const guardControl = controlGuard || engine.leaseGuard(tab, args, client);
+    guardControl();
     try {
       for (const [index, value] of args.timestamps_seconds.entries()) {
-        engine.requireLease(tab, args, client);
+        guardControl();
         const state = await page(engine, tab, 'seek', { video_id, seconds: value });
         if (state.error) frames.push({ requested_seconds: value, status: state.error.toLowerCase() });
         else await keepFrame(index, value);
       }
     } finally {
-      if (tab.epoch !== epoch || engine.paused || tab.lease?.token !== args.lease_token) {
+      let hasControl = true;
+      try { guardControl(); } catch { hasControl = false; }
+      if (tab.epoch !== epoch || !hasControl) {
         playback_restore = 'interrupted';
       } else {
         const restored = await page(engine, tab, 'restore', {

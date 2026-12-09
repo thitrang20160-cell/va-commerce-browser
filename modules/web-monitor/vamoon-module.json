@@ -1,0 +1,11 @@
+{
+  "schema_version": "vamoon.module.v1",
+  "id": "mod-web-monitor",
+  "name": "网页变更巡检",
+  "name_en": "Web change monitor",
+  "version": "1.0.0",
+  "trust_tier": "official_verified",
+  "kinds": ["ui_slot"],
+  "permissions": {"records_read": ["core.monitor_event.v1"], "records_write": ["core.monitor_event.v1"], "max_risk_tier": "draft"},
+  "ui_slots": [{"id": "web-monitor", "anchor": "workspace_widget", "entry": "sandbox://panel.html", "label": "网页巡检", "label_en": "Web monitor"}]
+}

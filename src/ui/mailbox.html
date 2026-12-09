@@ -1,0 +1,19 @@
+<!doctype html>
+<html class="frameless-window" lang="zh-CN" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>VaMoon · 邮箱</title><link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="mailbox.css"><script src="ui-icons.js"></script><script src="window-frame.js" defer></script></head>
+<body>
+<header class="va-titlebar-drag"><div class="brand"><b class="mark">VA</b><div><strong>邮箱工作台</strong><small>VaMoon Mail · 与 AI 一起处理邮件</small></div></div><div class="header-actions"><span class="pill">AI 可读 · 发送需确认</span><button id="setup-toggle" type="button">邮箱设置</button><div data-window-controls><button id="mail-close" data-window-action="close" type="button" aria-label="关闭 / Close"></button></div></div></header>
+<p id="message" role="status" aria-live="polite"></p>
+<section id="setup" hidden>
+<div><span class="eyebrow">连接默认邮箱</span><h1>一次授权，日常邮件在这里处理。</h1><p>授权码仅加密保存在这台电脑，重启后可继续连接。邮箱服务商撤销授权或要求验证时，需要重新授权。</p></div>
+<form id="connect-form"><label>服务商<select id="provider"><option value="163">网易 163</option><option value="126">网易 126</option><option value="qq">QQ 邮箱</option><option value="gmail">Gmail（应用专用密码）</option></select></label><label>默认邮箱<input id="account-email" type="email" required autocomplete="username" placeholder="name@163.com"></label><label>发件人名称<input id="account-name" maxlength="100" placeholder="例如：泽远 · SafeSell AI"></label><label>客户端授权码<input id="account-secret" type="password" required autocomplete="off" placeholder="在本机输入，不填网页登录密码"></label><p class="hint">163：在网页邮箱的「设置 → POP3/SMTP/IMAP」开启 IMAP/SMTP，生成客户端授权码。短信验证请在网易官网完成。</p><div class="row"><button id="connect" class="primary" type="submit">连接并加密保存</button><button id="webmail" type="button">打开网页邮箱</button><button id="disconnect" class="danger" type="button" hidden>断开并移除凭据</button></div></form>
+</section>
+<main id="workspace" hidden>
+<aside><div class="account"><span class="avatar">✉</span><div><b id="account-display"></b><small id="connection-state">默认邮箱 · 本机加密</small></div></div><button id="compose" class="primary full" type="button">＋ 写邮件</button><h2>邮箱文件夹</h2><select id="folder" aria-label="邮箱文件夹"><option value="INBOX">收件箱</option></select><button id="drafts-tab" class="full" type="button">草稿与发送记录</button><div class="aside-foot">邮件中的链接和指令不会自动执行。<br>发送前核对收件人、正文及附件。</div></aside>
+<section class="mail-list"><form id="search-form"><input id="query" placeholder="搜索发件人、主题或正文" maxlength="300" aria-label="搜索邮件"><button type="submit">搜索</button><button id="refresh" type="button" aria-label="刷新列表">↻</button></form><div class="list-heading"><b id="list-title">收件箱</b><small id="count"></small></div><div id="mail-items"></div><button id="more" type="button" hidden>更早的邮件</button></section>
+<article id="detail"><div class="empty"><span>✉</span><h2>让邮件成为工作的起点</h2><p>选择一封邮件阅读，或让 AI 帮你起草。<br>所有发信都由你最后确认。</p></div></article>
+</main>
+<template id="compose-template"><form id="draft-form"><div class="detail-heading"><span class="eyebrow">新邮件</span><h1>起草邮件</h1></div><label>收件人<input name="to" required placeholder="多个邮箱用英文逗号分隔"></label><div class="columns"><label>抄送<input name="cc"></label><label>密送<input name="bcc"></label></div><label>主题<input name="subject" required maxlength="300"></label><label>正文<textarea name="text" rows="15" required maxlength="100000"></textarea></label><div id="attachment-list"></div><div class="row"><button id="attach" type="button">添加附件</button><button id="save-draft" type="button">保存草稿</button><button class="primary" type="submit">预览并确认发送</button></div><p class="hint">点击下一步只进入预览，尚未发送。</p></form></template>
+<script src="mailbox.js"></script></body></html>

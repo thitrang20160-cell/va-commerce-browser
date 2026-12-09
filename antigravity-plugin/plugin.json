@@ -3,7 +3,7 @@
   "name": "va-commerce-browser",
   "displayName": "VA Commerce Browser",
   "version": "1.2.1",
-  "description": "Visible desktop browser for e-commerce AI agents: share real logins, background tabs, compact snapshots, 9-marketplace discovery, and ASIN monitoring.",
+  "description": "Visible AI desktop browser MCP: reuse real logins, background tabs, compact snapshots, video reading, mailbox, plus 9-marketplace e-commerce discovery.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Check open tabs in VA Commerce Browser and inspect the current product page",
@@ -11,10 +11,10 @@
     "Read the active product video transcript and check recent price or BSR alerts"
   ],
   "author": {
-    "name": "VA Commerce Browser Contributors",
-    "url": "https://github.com/thitrang20160-cell/va-commerce-browser"
+    "name": "VaMoon AI (中山万木生光人工智能科技有限公司)",
+    "url": "https://zeyuan-xinyi.com"
   },
-  "homepage": "https://github.com/thitrang20160-cell/va-commerce-browser",
+  "homepage": "https://zeyuan-xinyi.com",
   "repository": "https://github.com/thitrang20160-cell/va-commerce-browser",
   "license": "AGPL-3.0-only",
   "keywords": [

@@ -1,0 +1,17 @@
+#profile-switcher{display:flex;flex:0 0 auto;flex-shrink:0;align-items:center;gap:5px;max-width:none;min-width:0;-webkit-app-region:no-drag;border:1px solid var(--border,#4a4a47);border-radius:18px;padding:2px 6px;margin:0 6px;font-size:12.5px;white-space:nowrap}
+#profile-switcher select{min-width:60px;max-width:110px;background:transparent;color:inherit;border:0;font:inherit;padding:4px 0}
+#profile-switcher.active-space{border-color:var(--profile-color);box-shadow:inset 3px 0 var(--profile-color);background:color-mix(in srgb,var(--profile-color) 8%,var(--bg));padding-left:9px}
+#profile-switcher option{background:var(--bg,#252523);color:var(--text,#ddd)}
+#profile-switcher button{border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;padding:3px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+#profile-switcher button:hover,#profile-switcher button[aria-pressed=true]{background:var(--border,#474743)}
+.profile-color,.profile-tab-dot{display:inline-block;flex:0 0 auto;width:7px;height:7px;border-radius:50%}
+.profile-health{color:#47ad8c;white-space:nowrap;font-size:12px}.profile-health.blocked{color:#ee7165}
+@media(max-width:1100px){#profile-switcher select{max-width:85px}.profile-health:not(.blocked){display:none}}
+
+#profile-switcher.drift-paused{border-color:#d5a247}.drift-paused .profile-health{display:inline;color:#d5a247}#profile-drift-notice{position:fixed;top:100px;left:50%;transform:translateX(-50%);z-index:1000;max-width:90vw;padding:9px 16px;border:1px solid #d5a247;border-radius:10px;background:var(--bg,#252523);color:#c99226;font-size:12px;box-shadow:0 4px 16px #0003}#profile-drift-notice[hidden]{display:none}#profile-drift-notice button{margin-left:14px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;padding:4px 8px;cursor:pointer}
+
+#profile-switcher { border-radius: 999px; background: var(--va-surface); box-shadow: var(--va-shadow-xs); color: var(--va-text-2);font-size:12.5px;}
+#profile-switcher.active-space { border-color: color-mix(in srgb, var(--profile-color) 40%, var(--va-border)); box-shadow: var(--va-shadow-xs); background: color-mix(in srgb, var(--profile-color) 5%, var(--va-surface)); }
+#profile-switcher button { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; }
+#profile-switcher button:hover, #profile-switcher button[aria-pressed=true] { background: var(--va-surface-hover); }
+.profile-health { color: var(--va-green); }.profile-health.blocked { color: var(--va-red); }

@@ -25,7 +25,7 @@ Use the bundled `va-commerce-browser_browser` MCP tools to work safely inside th
 2. **Work in background tabs without stealing focus**:
    - For new URLs, call `browser_new_tab` (leave `activate` unset/false unless the user explicitly asks to bring the tab to the foreground).
    - Keep the returned `tab.id` for every subsequent call on that tab.
-   - Before mutating an existing idle tab, acquire its 180-second lease with `browser_claim` and release it with `browser_release` when finished.
+   - Automatic control is enabled by default: mutate an idle tab without `browser_claim` or `lease_token`; the browser acquires and renews control automatically. A tab held by another active agent remains busy. If `browser_status` reports `agent_control_automatic: false` or an older browser requires a token, use `browser_claim` and keep its `lease_token`. Explicitly claimed tabs can be released with `browser_release` when finished.
 3. **Read pages with minimal token usage**:
    - Use `browser_snapshot` with `mode: "interactive"` (and optional `name_contains`) when you only need actionable refs.
    - Use `browser_collect` to read full text and links from background tabs without invalidating action refs, or `browser_collect_batch` to preview up to 6 tabs in parallel.

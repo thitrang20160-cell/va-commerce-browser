@@ -1,0 +1,5 @@
+{
+  "schema_version": "vamoon.module.v1", "id": "mod-byo-proxy", "name": "自备代理池", "name_en": "Proxy pool", "version": "1.0.0",
+  "trust_tier": "official_verified", "kinds": ["network_provider"], "permissions": {"max_risk_tier": "commit"},
+  "network_provider": {"entry": "sandbox://provider.js"}
+}

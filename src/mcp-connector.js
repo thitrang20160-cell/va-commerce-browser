@@ -49,6 +49,7 @@ export function clientTargets() {
   const appData = appDataDir();
   return {
     antigravity: { id: 'antigravity', label: 'Antigravity', format: 'json', key: 'mcpServers', file: path.join(home, '.gemini', 'config', 'mcp_config.json') },
+    workbuddy: { id: 'workbuddy', label: 'WorkBuddy', format: 'json', key: 'mcpServers', file: path.join(home, '.workbuddy', 'mcp.json') },
     'claude-code': { id: 'claude-code', label: 'Claude Code', format: 'json', key: 'mcpServers', file: path.join(home, '.claude.json') },
     codex: { id: 'codex', label: 'Codex CLI', format: 'toml-hint', file: path.join(home, '.codex', 'config.toml') },
     cursor: { id: 'cursor', label: 'Cursor', format: 'json', key: 'mcpServers', file: path.join(home, '.cursor', 'mcp.json') },

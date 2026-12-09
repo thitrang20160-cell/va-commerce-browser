@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createMcp, definitionsForMode } from '../src/tools.js';
+import { createPluginHost } from '../src/plugins/index.js';
+const host = await createPluginHost({ mode: 'oss' });
+const server = createMcp('catalog', async () => { throw Error('Catalog only'); }, definitionsForMode('oss', host));
+const [a, b] = InMemoryTransport.createLinkedPair();
+await server.connect(a);
+const client = new Client({ name: 'catalog-generator', version: '1.0' }); await client.connect(b);
+const catalog = await client.listTools();
+fs.writeFileSync(new URL('../antigravity-plugin/scripts/oss-tools.json', import.meta.url), JSON.stringify(catalog.tools, null, 2) + '\n');
+await client.close(); await server.close();
+console.log('Updated OSS tool catalog: ' + catalog.tools.length);

@@ -123,7 +123,7 @@
   let confirmingDepId = null;
   const depLiveProgress = {};
   const initTabParam = new URLSearchParams(location.search).get('tab');
-  let activeTab = initTabParam === 'hub' ? 'hub' : initTabParam === 'deps' ? 'deps' : 'all';
+  let activeTab = ['hub','deps','modules'].includes(initTabParam) ? initTabParam : 'all';
   let query = '';
   let busy = false;
   let customFooter = false;
@@ -302,14 +302,17 @@
     $('code-http').textContent = info.mcp_http_url || info.endpoint || 'http://127.0.0.1:18773/mcp';
     $('server-name-badge').textContent = info.server_name || 'va_commerce_browser';
 
+    const isModules = activeTab === 'modules';
+    $('view-modules').hidden = !isModules;
+    $('tab-modules').textContent = locale === 'en' ? 'Modules' : '配件中心';
     const isManual = activeTab === 'manual';
     const isHub = activeTab === 'hub';
     const isDeps = activeTab === 'deps';
-    $('search-wrap').hidden = isManual || isHub || isDeps;
+    $('search-wrap').hidden = isManual || isHub || isDeps || isModules;
     $('view-manual').hidden = !isManual;
     $('view-hub').hidden = !isHub;
     if ($('view-deps')) $('view-deps').hidden = !isDeps;
-    $('view-grid').hidden = isManual || isHub || isDeps;
+    $('view-grid').hidden = isManual || isHub || isDeps || isModules;
     $('view-empty').hidden = true;
 
     if (hubInfo) {
@@ -322,7 +325,9 @@
       $('count-deps').textContent = `${okCount}/${items.length}`;
     }
 
-    if (isHub) {
+    if (isModules) {
+      window.VaMoonModulesCenter?.render();
+    } else if (isHub) {
       renderHub();
     } else if (isDeps) {
       renderDeps();
@@ -669,7 +674,8 @@
 
   function switchTab(next) {
     activeTab = next;
-    for (const [id, name] of [['tab-all', 'all'], ['tab-connected', 'connected'], ['tab-hub', 'hub'], ['tab-deps', 'deps'], ['tab-manual', 'manual']]) {
+    if (next === 'modules') void window.VaMoonModulesCenter.refresh();
+    for (const [id, name] of [['tab-modules', 'modules'], ['tab-all', 'all'], ['tab-connected', 'connected'], ['tab-hub', 'hub'], ['tab-deps', 'deps'], ['tab-manual', 'manual']]) {
       const el = $(id);
       if (!el) continue;
       const active = name === next;
@@ -746,6 +752,7 @@
   if ($('tab-hub')) $('tab-hub').onclick = () => switchTab('hub');
   if ($('tab-deps')) $('tab-deps').onclick = () => switchTab('deps');
   $('tab-manual').onclick = () => switchTab('manual');
+  $('tab-modules').onclick = () => switchTab('modules');
   switchTab(activeTab);
   $('search-input').oninput = e => { query = e.target.value; render(); };
   $('btn-refresh').onclick = () => refresh();

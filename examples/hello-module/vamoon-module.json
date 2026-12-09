@@ -1,0 +1,37 @@
+{
+  "schema_version": "vamoon.module.v1",
+  "id": "hello-module",
+  "name": "示例便笺",
+  "name_en": "Hello notes",
+  "version": "1.0.0",
+  "trust_tier": "external_mcp",
+  "kinds": [
+    "mcp_service",
+    "ui_slot"
+  ],
+  "permissions": {
+    "records_read": [
+      "core.page_extract.v1"
+    ],
+    "records_write": [
+      "core.page_extract.v1"
+    ],
+    "max_risk_tier": "read"
+  },
+  "mcp_service": {
+    "transport": "streamable_http",
+    "url": "http://127.0.0.1:18999/mcp",
+    "auth": {
+      "type": "bearer_optional"
+    }
+  },
+  "ui_slots": [
+    {
+      "anchor": "workspace_widget",
+      "id": "hello",
+      "entry": "sandbox://panel.html",
+      "label": "便笺面板",
+      "label_en": "Notes panel"
+    }
+  ]
+}

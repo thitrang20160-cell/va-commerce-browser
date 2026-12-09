@@ -1,0 +1,67 @@
+/* Shared local palette. Explicit page themes always win over the dark fallback. */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --va-canvas: #0c0d11; --va-rail: #101218; --va-sidebar: #12141b;
+  --va-surface: #181b24; --va-surface-subtle: #1f2330; --va-surface-hover: #262b3a;
+  --va-border: rgba(255,255,255,.075); --va-border-strong: rgba(255,255,255,.14);
+  --va-text: #f2f4f8; --va-text-2: #c5cbd8; --va-text-3: #8f98ab;
+  --va-accent: #7d8cff; --va-accent-hover: #909dff;
+  --va-accent-soft: rgba(125,140,255,.14); --va-accent-border: rgba(125,140,255,.32); --va-ring: rgba(125,140,255,.28);
+  --va-green: #43c59e; --va-green-soft: rgba(67,197,158,.13);
+  --va-amber: #ebb760; --va-amber-soft: rgba(235,183,96,.13);
+  --va-red: #ff7a8a; --va-red-soft: rgba(255,122,138,.13);
+  --va-shadow-xs: 0 1px 2px rgba(0,0,0,.25);
+  --va-shadow-sm: 0 0 0 1px rgba(255,255,255,.04), 0 2px 8px rgba(0,0,0,.28);
+  --va-shadow-md: 0 0 0 1px rgba(255,255,255,.05), 0 10px 28px rgba(0,0,0,.42);
+  --va-shadow-lg: 0 24px 64px rgba(0,0,0,.62);
+  --va-scroll-thumb: rgba(255,255,255,.14); --va-scroll-thumb-hover: rgba(255,255,255,.26);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --va-canvas: #f3f4f7; --va-rail: #f7f8fa; --va-sidebar: #f8f9fb;
+  --va-surface: #ffffff; --va-surface-subtle: #f1f3f7; --va-surface-hover: #eaedf3;
+  --va-border: rgba(15,23,42,.08); --va-border-strong: rgba(15,23,42,.15);
+  --va-text: #14171f; --va-text-2: #2f3540; --va-text-3: #5d6470;
+  --va-accent: #4f5fe5; --va-accent-hover: #4050d6;
+  --va-accent-soft: rgba(79,95,229,.09); --va-accent-border: rgba(79,95,229,.24); --va-ring: rgba(79,95,229,.22);
+  --va-green: #12805c; --va-green-soft: rgba(18,128,92,.10);
+  --va-amber: #b06d0c; --va-amber-soft: rgba(176,109,12,.11);
+  --va-red: #c93446; --va-red-soft: rgba(201,52,70,.09);
+  --va-shadow-xs: 0 1px 2px rgba(15,23,42,.04);
+  --va-shadow-sm: 0 0 0 1px rgba(15,23,42,.04), 0 2px 6px rgba(15,23,42,.04);
+  --va-shadow-md: 0 0 0 1px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.07);
+  --va-shadow-lg: 0 20px 60px rgba(15,23,42,.16);
+  --va-scroll-thumb: rgba(15,23,42,.16); --va-scroll-thumb-hover: rgba(15,23,42,.30);
+}
+:root {
+  --va-font: "Segoe UI Variable Text", "Segoe UI", "Inter", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --va-text-xs: 12px; --va-text-sm: 13px; --va-text-base: 14px;
+  --va-text-md: 15px; --va-text-lg: 17px; --va-text-xl: 21px; --va-text-2xl: 26px;
+  --va-lh-tight: 1.35; --va-lh-base: 1.48; --va-lh-relaxed: 1.6;
+  --va-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --va-r-xs: 6px; --va-r-sm: 8px; --va-r-md: 11px; --va-r-lg: 14px; --va-r-pill: 999px;
+  --va-ease: cubic-bezier(.16,1,.3,1);
+  font-family: var(--va-font); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: auto; text-rendering: auto;
+}
+/* Repeated pseudo-class keeps legacy component scrollbar rules subordinate. */
+:root ::-webkit-scrollbar { width: 5px; height: 5px; }
+:root ::-webkit-scrollbar-track { background: transparent; }
+:root ::-webkit-scrollbar-thumb { background: var(--va-scroll-thumb); border-radius: 999px; }
+:root ::-webkit-scrollbar-thumb:hover { background: var(--va-scroll-thumb-hover); }
+.va-icon { display: inline-block; vertical-align: middle; flex: 0 0 auto; pointer-events: none; }
+button { transition: background-color 140ms var(--va-ease), border-color 140ms var(--va-ease), box-shadow 140ms var(--va-ease), opacity 140ms var(--va-ease), transform 140ms var(--va-ease); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* Shared window chrome; inset outline never intercepts content or resizing. */
+html.frameless-window body::after { content: ''; position: fixed; inset: 0; border: 1px solid var(--va-border-strong); pointer-events: none; z-index: 2147483647; }
+.va-titlebar-drag { -webkit-app-region: drag; user-select: none; }
+.va-titlebar-drag :is(button,input,select,textarea,a,summary,label,[role="tab"],[role="button"],[contenteditable]) { -webkit-app-region: no-drag; }
+.va-win-controls { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; -webkit-app-region: no-drag; }
+html.frameless-window .va-win-controls > button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 28px; min-width: 28px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--va-text-2); line-height: 1; cursor: pointer; }
+html.frameless-window .va-win-controls > button:hover { color: var(--va-text); background: var(--va-surface-hover); }
+html.frameless-window .va-win-controls > button[data-window-action="close"]:hover { color: var(--va-red); background: var(--va-red-soft); }
+html.frameless-window .va-win-controls > button:focus-visible { outline: 2px solid var(--va-accent); outline-offset: -2px; }
+html.frameless-window .va-win-controls .va-icon { width: 13px; height: 13px; }

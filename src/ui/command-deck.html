@@ -1,0 +1,58 @@
+<!doctype html>
+<html class="frameless-window" lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>VaMoon · Command Deck</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="command-deck.css">
+  <script src="ui-icons.js"></script>
+  <script src="command-deck.js" defer></script>
+<script src="window-frame.js" defer></script></head>
+<body>
+  <header class="topbar">
+    <div class="heading-row va-titlebar-drag">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">VA</span><div><h1 data-text="deck"></h1><p data-text="tagline"></p></div></div>
+      <div class="tools"><button id="sync" data-text="sync"></button><button id="connectors" data-text="connectors"></button><button id="seed-demo" data-text="demo"></button><div data-window-controls><button id="close" data-window-action="close" type="button" aria-label="关闭 / Close"></button></div></div>
+    </div>
+    <div class="scope-row"><span class="scope-label" data-text="identities"></span><div id="profiles" class="profile-pills" role="group"></div></div>
+    <div class="view-row"><div id="types" class="tabs" role="group"></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" data-placeholder="search" aria-label="Search"></label></div>
+  </header>
+  <section id="kpis" class="kpis" aria-label="Summary"></section>
+  <div class="workspace">
+    <nav class="inbox-nav" aria-label="Inbox"><p class="nav-heading" data-text="inbox"></p><div id="nav"></div><div class="nav-note"><span class="secure-dot"></span><span data-text="localReview"></span></div></nav>
+    <main id="main">
+      <div class="stage-heading"><div><h2 id="stage-title"></h2><p id="stage-subtitle"></p></div><span id="record-count" class="count-pill"></span></div>
+      <section id="records-view"><div class="sheet-head"><span></span><span data-text="record"></span><span data-text="value"></span><span data-text="sla"></span><span></span></div><div id="rows" class="sheet" role="list"></div></section>
+      <section id="plans-view" hidden><div id="plan-list" class="plan-list"></div><div id="plan-detail"></div></section>
+    </main>
+    <aside id="detail" class="detail" aria-label="Details"></aside>
+  </div>
+  <footer id="batch-bar" class="batch-bar" hidden><strong id="selection-count"></strong><div id="batch-actions"></div><button id="clear-selection" data-text="clear"></button></footer>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <dialog id="action-dialog"><form id="action-form">
+    <div class="dialog-title"><h2 id="action-title"></h2><button type="button" class="dialog-close" data-text="close"></button></div>
+    <p id="action-scope" class="muted"></p><p data-text="draftNotice" class="notice"></p>
+    <div id="action-fields"></div><label><span data-text="reason"></span><input id="action-reason" maxlength="1000" required></label>
+    <div class="dialog-actions"><button type="button" class="dialog-close" data-text="cancel"></button><button type="submit" class="primary" id="stage-action" data-text="createDraft"></button></div>
+  </form></dialog>
+  <dialog id="override-dialog"><form id="override-form"><div class="dialog-title"><h2 data-text="overrideTitle"></h2><button type="button" class="dialog-close" data-text="close"></button></div>
+    <p id="override-warning" class="notice danger-text"></p><label><span data-text="overrideReason"></span><input id="override-reason" required maxlength="1000"></label>
+    <div class="dialog-actions"><button type="button" class="dialog-close" data-text="cancel"></button><button type="submit" class="danger" data-text="confirmOverride"></button></div>
+  </form></dialog>
+  <dialog id="credential-dialog"><form id="credential-form" autocomplete="off">
+    <div class="dialog-title"><h2 data-text="connectors"></h2><button type="button" class="dialog-close" data-text="close"></button></div>
+    <p class="notice" data-text="vaultNotice"></p>
+    <label><span data-text="identity"></span><select id="credential-profile"></select></label>
+    <label><span data-text="connector"></span><select id="credential-connector"></select></label>
+    <p id="credential-status" class="credential-status" role="status"></p>
+    <p id="credential-docs" class="notice" hidden></p><dl id="credential-fields" class="credential-fields"></dl>
+    <button id="credential-template" type="button" data-text="fillTemplate" hidden></button>
+    <label><span data-text="credentialInput"></span><input id="credential-value" type="password" autocomplete="new-password" maxlength="16000" data-placeholder="credentialExample"></label>
+    <p id="credential-auth-result" role="status"></p>
+    <div class="dialog-actions"><button id="credential-check-auth" type="button" data-text="testAuth"></button><button id="credential-clear" type="button" data-text="clearKey"></button><button type="submit" class="primary" id="credential-save" data-text="saveKey"></button></div>
+  </form></dialog>
+</body>
+</html>

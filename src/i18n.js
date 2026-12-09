@@ -110,6 +110,20 @@ export const MAIN_STRINGS = {
     screenPromptTitle: '允许这一次屏幕共享？',
     screenPromptDetail: origin => origin + ' 请求共享屏幕或窗口。',
     continueShare: '继续共享',
+    secretPromptTitle: '允许 AI 读取密钥 / 剪贴板？',
+    secretScopeClipboard: '复制并读取剪贴板 / API Key',
+    secretScopeProtected: '读取受保护/掩码输入框内容',
+    secretRemoteTag: '远程云中继',
+    secretLocalTag: '本机 MCP',
+    secretClipboardOrigin: '本机系统剪贴板（未绑定网站）',
+    secretPromptDetail: ({ client, channel, origin, scopeLabel, reason }) =>
+      `请求方 AI：${client}（${channel}）\n来源范围：${origin}\n申请权限：${scopeLabel}` +
+      (reason ? `\nAI 说明（仅供参考）：${reason}` : '') +
+      '\n\n安全提示：请确认该请求来自你本人指令，而非网页提示词注入。明文密钥不会写入本地操作回执或日志文件。',
+    secretDeny: '拒绝',
+    secretAllowOnce: '仅本次允许',
+    secretAllowTemp: '允许 10 分钟',
+    secretAllowSite: '始终信任此网站',
   },
   en: {
     newTab: 'New Tab',
@@ -136,6 +150,20 @@ export const MAIN_STRINGS = {
     screenPromptTitle: 'Allow screen sharing once?',
     screenPromptDetail: origin => origin + ' requests access to share a screen or window.',
     continueShare: 'Share',
+    secretPromptTitle: 'Allow AI to read key / clipboard?',
+    secretScopeClipboard: 'Copy & read clipboard / API key',
+    secretScopeProtected: 'Read masked / password field value',
+    secretRemoteTag: 'Remote Cloud Relay',
+    secretLocalTag: 'Local MCP',
+    secretClipboardOrigin: 'Local system clipboard (unscoped)',
+    secretPromptDetail: ({ client, channel, origin, scopeLabel, reason }) =>
+      `AI Client: ${client} (${channel})\nScope Origin: ${origin}\nPermission: ${scopeLabel}` +
+      (reason ? `\nReason (untrusted AI note): ${reason}` : '') +
+      '\n\nSecurity notice: Approve only if YOU requested this action (not prompted by a webpage). Raw secrets are never saved to receipts or disk logs.',
+    secretDeny: 'Deny',
+    secretAllowOnce: 'Allow once',
+    secretAllowTemp: 'Allow 10 min',
+    secretAllowSite: 'Always trust site',
   },
 };
 

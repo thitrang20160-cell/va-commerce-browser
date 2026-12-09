@@ -1,0 +1,11 @@
+{
+  "schema_version": "vamoon.module.v1",
+  "id": "mod-command-deck",
+  "name": "统筹工作台",
+  "name_en": "Command Deck",
+  "version": "1.0.0",
+  "trust_tier": "official_verified",
+  "kinds": ["mcp_service"],
+  "permissions": { "profile_scope": "all", "max_risk_tier": "draft", "external_tool_exposure": "gateway" },
+  "mcp_service": { "transport": "stdio", "command": "builtin:command-deck", "args": [] }
+}

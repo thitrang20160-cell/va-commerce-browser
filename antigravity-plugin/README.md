@@ -1,6 +1,6 @@
 # VA Commerce Browser for Antigravity
 
-Connect Google Antigravity to **VA Commerce Browser** — an open-source (MIT) visible desktop browser purpose-built for AI agents and cross-border e-commerce workflows.
+Connect Google Antigravity to **VaMoon AI Browser (VA Commerce Browser)** — a visible AI desktop browser dual-licensed under **AGPL-3.0 + Commercial License**, built for both general-purpose AI web automation and specialized cross-border e-commerce workflows.
 
 ## What this plugin includes
 
@@ -36,4 +36,4 @@ If you launch VA Commerce Browser with a custom `--data-dir`, set the `VA_BROWSE
 
 ## License
 
-MIT — [https://github.com/thitrang20160-cell/va-commerce-browser](https://github.com/thitrang20160-cell/va-commerce-browser)
+Dual-licensed under **GNU AGPL-3.0-only** and **Commercial License** (`中山万木生光人工智能科技有限公司 / VaMoon AI`). Free for end users and personal/own-store operations; commercial OEM/rebranding or closed-source hosted SaaS requires a commercial license — see [LICENSE](../LICENSE) & [COMMERCIAL_LICENSE.md](../COMMERCIAL_LICENSE.md) (<https://zeyuan-xinyi.com>).

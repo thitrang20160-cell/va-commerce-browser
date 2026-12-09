@@ -16,7 +16,7 @@ test('Desktop MCP reads two background tabs and preserves the active tab', { tim
   const env = { VA_SKIP_UPDATER:"1", ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   let childOutput = '';
-  const browser = spawn(electron, [root, '--disable-gpu', '--user-data-dir=' + profile, '--data-dir', profile, '--port', '0', '--test-minimize'],
+  const browser = spawn(electron, [root, '--mode', 'oss', '--disable-gpu', '--user-data-dir=' + profile, '--data-dir', profile, '--port', '0', '--test-minimize'],
     { env, stdio: ['ignore','pipe','pipe'], windowsHide: true });
   const keepOutput = chunk => { childOutput = (childOutput + chunk.toString()).slice(-12000); };
   browser.stdout.on('data',keepOutput); browser.stderr.on('data',keepOutput);
@@ -43,11 +43,13 @@ test('Desktop MCP reads two background tabs and preserves the active tab', { tim
     assert.equal(unauthenticated.status, 401);
     await client.connect(new StdioClientTransport({
       command: process.execPath,
-      args: [path.join(root, 'src', 'bridge.js'), '--data-dir', profile, '--no-autostart', '--client', 'smoke'],
+      args: [path.join(root, 'src', 'bridge.js'), '--mode', 'oss', '--data-dir', profile, '--no-autostart', '--client', 'smoke'],
       stderr: 'pipe',
     }));
     const names = (await client.listTools()).tools.map(tool => tool.name);
-    assert(names.includes('browser_product_discover'));
+    const hasCommerce = await fs.access(path.join(root, 'src', 'plugins', 'oss-discovery.js')).then(() => true, () => false);
+    if (hasCommerce) assert(names.includes('browser_product_discover'));
+    else assert(!names.includes('browser_product_discover'));
     assert(names.includes('browser_collect_batch'));
     assert(!names.some(name => name.includes('sellerstar')));
     let initial;
@@ -67,7 +69,7 @@ test('Desktop MCP reads two background tabs and preserves the active tab', { tim
     for (const result of batch.results) assert.match(JSON.stringify(result), /Browser Connection Check|浏览器连接验证/);
     assert.equal((await call('browser_tabs')).active, initial.active);
     const status = await call('browser_status');
-    assert.match(status.app, /VA Commerce Browser|VA 电商AI浏览器|VA电商浏览器 AI版/);
+    assert.match(status.app, /VaMoon AI Browser Core|VA Commerce Browser|VaMoon AI浏览器 -跨境电商|VA 电商AI浏览器|VA电商浏览器 AI版/);
     assert.equal(status.mode, 'oss');
   } catch(error) {
     await fs.writeFile(path.join(profile,'smoke-diagnostics.log'),childOutput);

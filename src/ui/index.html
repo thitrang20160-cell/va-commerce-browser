@@ -1,20 +1,30 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html class="frameless-window" lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.media-amazon.com https://*.ssl-images-amazon.com https://*.images-amazon.com https://tiktokcdn.com https://*.tiktokcdn.com https://tiktokcdn-us.com https://*.tiktokcdn-us.com https://tiktokcdn-eu.com https://*.tiktokcdn-eu.com https://ibyteimg.com https://*.ibyteimg.com https://ibytedtos.com https://*.ibytedtos.com https://byteimg.com https://*.byteimg.com https://kwcdn.com https://*.kwcdn.com https://temu.com https://*.temu.com">
-  <title>VA Commerce Browser</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>VaMoon AI Browser Core</title>
+  <link rel="stylesheet" href="design-tokens.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="workspace-shell.css">
   <link rel="stylesheet" href="workspace-theme.css">
-  <link rel="stylesheet" href="sop-autopilot.css"><link rel="stylesheet" href="updater.css">
-<link rel="stylesheet" href="export-bar.css"></head>
+  <link rel="stylesheet" href="updater.css">
+  <link rel="stylesheet" href="export-bar.css">
+  <link rel="stylesheet" href="profile-switcher.css">
+  <link rel="stylesheet" href="profile-dock.css">
+  <link rel="stylesheet" href="stage-controls.css">
+  <link rel="stylesheet" href="slot-host.css">
+  <script src="ui-icons.js"></script>
+  <script src="window-frame.js" defer></script>
+</head>
 <body>
-<header>
+<div id="profile-drift-notice" role="status" hidden></div>
+<header class="va-titlebar-drag">
   <div class="brand">
     <span class="mark" aria-hidden="true">VA</span>
-    <span class="brand-text" data-i18n="brandName">VA Commerce Browser</span>
+    <span class="brand-text" data-i18n="brandName">VaMoon AI Browser Core</span>
   </div>
+  <div id="profile-switcher"></div>
   <div id="tabs"></div>
   <button id="new" class="icon-square" type="button" data-i18n-title="newTabTitle" title="New Tab">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -26,7 +36,7 @@
       <span id="mcp-badge" class="mcp-badge" hidden>0</span>
     </button>
     <button id="theme-toggle" class="icon-square" type="button" data-i18n-title="themeToggleTitle" title="Switch Theme">
-      <svg id="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg id="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41 1.41"/></svg>
       <svg id="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
     <button id="lang-toggle" class="lang-btn" type="button" title="切换到简体中文">中文</button>
@@ -34,6 +44,7 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
     </button>
   </div>
+  <div class="main-window-controls" data-window-controls></div>
 </header>
 
 <nav>
@@ -52,7 +63,7 @@
     <span class="omnibox-icon" aria-hidden="true">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
     </span>
-    <input id="address" data-i18n-aria="addressLabel" data-i18n-placeholder="addressPlaceholder" aria-label="URL" placeholder="Enter a URL or paste a product link…" autocomplete="off">
+    <input id="address" data-i18n-aria="addressLabel" data-i18n-placeholder="addressPlaceholder" aria-label="URL" placeholder="Enter a URL or open a workspace tab…" autocomplete="off">
     <div class="zoom-inline">
       <button id="zoom-out" type="button" title="Zoom Out">−</button>
       <span id="zoom">100%</span>
@@ -62,27 +73,17 @@
 </nav>
 
 <aside id="studio">
-  <div class="sop-topbar" role="group" aria-label="SOP Mode">
-    <button id="sop-mode-boutique" class="sop-top-btn active" type="button">💎 Boutique</button>
-    <button id="sop-mode-distribution" class="sop-top-btn" type="button">⚡ Distribute</button>
-    <button id="monitor-open" class="sop-top-btn" type="button">巡检</button>
-  </div>
-
   <div class="studio-tabs" role="tablist">
     <button id="workspace-toggle" class="studio-tab active" type="button" role="tab" aria-selected="true" aria-controls="workspace-pane">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
       <span data-i18n="studioWorkspace">Workspace</span>
-    </button>
-    <button id="discovery-toggle" class="studio-tab" type="button" role="tab" aria-selected="false" aria-expanded="false" aria-controls="product-discovery">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-      <span data-i18n="discoveryToggle">AI Discovery</span>
     </button>
   </div>
 
   <div class="agent-strip">
     <div class="agent-strip-info">
       <span id="state-chip" class="state-chip" data-i18n="stateReady">Ready</span>
-      <span id="ownership" class="agent-strip-text">You control this tab</span>
+      <span id="ownership" class="agent-strip-text">Agent Ready</span>
     </div>
     <div class="agent-strip-actions">
       <button id="takeover" class="strip-btn strip-btn-pause" type="button" data-i18n="takeoverShort">Take Over</button>
@@ -112,6 +113,9 @@
 
       <section id="site-controls-card" class="card" hidden>
         <div class="section-head"><h2 data-i18n="siteControlsHeading">Site Controls</h2></div>
+        <label><input id="agent-control-auto" type="checkbox" checked> <span data-i18n="agentControlAuto">Allow agent control by default</span></label>
+        <p class="muted" data-i18n="agentControlHint">Connected agents automatically acquire and renew idle tabs. Use Pause / Take Over at any time.</p>
+        <label><input id="clipboard-default" type="checkbox"> <span data-i18n="clipboardDefault">Allow website copy by default</span></label>
         <div class="clip-row">
           <button id="clipboard-write" class="clipboard-control" type="button" hidden>Allow page copy (60s)</button>
           <button id="clipboard-site" class="clipboard-control" type="button" hidden>Always allow site copy</button>
@@ -127,309 +131,60 @@
           <p class="muted" data-i18n="permScreenHint">Screen share always asks for confirmation.</p>
         </details>
       </section>
-    </div>
 
-    <section id="product-discovery" class="studio-pane" hidden>
-      <section id="sop-autopilot" class="sop-autopilot" aria-label="SOP Autopilot"></section>
-      <div id="sop-stepper" class="sop-stepper"></div>
-      <div class="composer-card">
-        <div class="composer-top">
-          <span class="composer-badge" data-i18n="discoveryStudioTag">✦ AI Discovery Studio</span>
-          <span class="composer-hint" data-i18n="discoveryStoreTag">Amazon US · Background Tab</span>
-        </div>
-        <label class="discovery-market-label" for="discovery-marketplace" id="discovery-marketplace-label">目标站点 / 平台</label>
-        <select id="discovery-marketplace" aria-labelledby="discovery-marketplace-label"><option value="amazon_us">Amazon US · USD</option></select>
-        <small id="discovery-currency-note" class="hint"></small>
-        <textarea id="discovery-intent" class="composer-input" rows="3" data-i18n-placeholder="discoveryIntentPlaceholder" placeholder="Describe the product, price band & fulfillment, e.g. silicone under sink mat, $15–35, FBA…"></textarea>
-        <div class="preset-chips" id="discovery-presets">
-          <button type="button" class="preset-chip" data-prompt="silicone under sink mat, $15-35, FBA" data-keyword="silicone under sink mat">Under Sink Mat $15–35</button>
-          <button type="button" class="preset-chip" data-prompt="closet storage bins, $20-45, FBA, reviews under 1500" data-keyword="closet storage bins">Closet Bins FBA</button>
-          <button type="button" class="preset-chip" data-prompt="pet water fountain filters, $15-30, profit first" data-keyword="pet water fountain filters">Pet Filters · Profit</button>
-        </div>
-
-        <div class="pill-controls">
-          <div class="pill-group">
-            <span class="pill-label" data-i18n="discoveryStrategyLabel">Strategy</span>
-            <div class="seg-pills" data-sync-select="discovery-strategy">
-              <button type="button" class="seg-pill active" data-val="" data-i18n="strategyShortAuto">Auto</button>
-              <button type="button" class="seg-pill" data-val="balanced" data-i18n="strategyShortBalanced">Balanced</button>
-              <button type="button" class="seg-pill" data-val="profit" data-i18n="strategyShortProfit">Profit</button>
-              <button type="button" class="seg-pill" data-val="trend" data-i18n="strategyShortTrend">Trend</button>
-            </div>
-            <select id="discovery-strategy" hidden>
-              <option value="">Auto</option>
-              <option value="balanced">Balanced</option>
-              <option value="profit">Profit</option>
-              <option value="trend">Trend</option>
-            </select>
-          </div>
-          <div class="pill-group">
-            <span class="pill-label" data-i18n="discoveryFulfillmentLabel">Ship</span>
-            <div class="seg-pills" data-sync-select="discovery-fulfillment">
-              <button type="button" class="seg-pill active" data-val="" data-i18n="fulfillShortAuto">Auto</button>
-              <button type="button" class="seg-pill" data-val="fba">FBA</button>
-              <button type="button" class="seg-pill" data-val="fbm">FBM</button>
-              <button type="button" class="seg-pill" data-val="either" data-i18n="fulfillShortAny">Any</button>
-            </div>
-            <select id="discovery-fulfillment" hidden>
-              <option value="">Auto</option>
-              <option value="fba">FBA</option>
-              <option value="fbm">FBM</option>
-              <option value="either">Any</option>
-            </select>
-          </div>
-        </div>
-
-        <details class="advanced-drawer">
-          <summary data-i18n="discoveryFiltersSummary">Filters · Keyword · Unit Economics</summary>
-          <div class="advanced-inner">
-            <label for="discovery-keyword" class="mini-label" data-i18n="discoveryKeywordLabel">Amazon Search Keyword (optional)</label>
-            <input id="discovery-keyword" type="text" placeholder="e.g. silicone under sink mat" maxlength="120">
-            <div class="metrics-grid" id="discovery-metrics">
-              <label>Min Price $<input data-field="price_min" type="number" min="0" step=".01"></label>
-              <label>Max Price $<input data-field="price_max" type="number" min="0" step=".01"></label>
-              <label>Min Demand<input data-field="demand_min" type="number" min="0" step="1"></label>
-              <label>Max Reviews<input data-field="reviews_max" type="number" min="0" step="1"></label>
-              <label>Min Rating<input data-field="rating_min" type="number" min="0" max="5" step=".1"></label>
-              <label>Max Comp.<input data-field="competition_max" type="number" min="0" step=".01"></label>
-              <label>Max Age (d)<input data-field="listing_age_days_max" type="number" min="0" step="1"></label>
-              <label>Unit Cost $<input data-field="scenario_unit_cost" type="number" min="0" step=".01"></label>
-              <label>Min Contrib $<input data-field="min_contribution" type="number" min="0" step=".01"></label>
-              <label>Target Profit $<input data-field="target_profit" type="number" min="0" step=".01"></label>
-              <label>Min Impr.<input data-field="exposure_min" type="number" min="0" step="1"></label>
-            </div>
-            <label class="discovery-risk"><input type="checkbox" id="discovery-ip"> <span data-i18n="discoveryIpOnly">Only IP-reviewed candidates</span></label>
-            <label for="discovery-evidence" class="mini-label" data-i18n="discoveryEvidenceLabel">Attributed Evidence JSON (optional)</label>
-            <textarea id="discovery-evidence" rows="2" data-i18n-placeholder="discoveryEvidencePlaceholder" placeholder="Array with asin, source, as_of, metrics"></textarea>
-          </div>
-        </details>
-
-        <div class="composer-footer">
-          <button type="button" id="discovery-current" class="btn-ghost" data-i18n="discoveryCurrent">Analyze Tab</button>
-          <button type="button" id="discovery-search" class="btn-cta" data-i18n="discoverySearch">✦ Discover</button>
-        </div>
-      </div>
-
-      <p class="status-note" id="discovery-message" role="status"></p><div id="discovery-export-result" class="export-outlet"></div>
-
-      <div id="boutique-sop-card" class="sop-card boutique-card">
+      <section id="agent-secret-card" class="card" aria-labelledby="secret-perm-heading">
         <div class="section-head">
-          <h2>💎 Boutique Hub (<span id="boutique-count">0</span>)</h2>
-          <div class="bt-src-btns">
-            <button id="bt-focus-toggle" type="button" class="mini-pill-btn">展开全部</button>
-            <button id="bt-board-open" type="button" class="mini-pill-btn">📋 立项看板</button>
-            <button id="bt-open-hub" type="button" class="mini-pill-btn">MCP Hub</button>
-            <button id="boutique-export-btn" type="button" class="mini-pill-btn mini-pill-accent" disabled>Brief .md</button>
-          </div>
+          <h2 id="secret-perm-heading" data-i18n="secretPermHeading">AI Key &amp; Clipboard Permissions</h2>
+          <span id="secret-perm-badge" class="secret-badge" data-i18n="secretBadgeAsk">Ask</span>
         </div>
-        <div id="boutique-shortlist" class="bt-shortlist"></div>
-        <p id="boutique-empty" class="muted bt-empty">Discover products above &amp; shortlist ASINs to invoke connected SellerLens MCP, SafeSellAI IP MCP &amp; 1688 sourcing skills.</p>
-        <div id="boutique-detail" class="bt-detail" hidden>
-          <div class="bt-item-head">
-            <img id="bt-active-img" class="bt-head-img" alt="" hidden>
-            <div class="bt-head-info"><strong id="bt-active-title"></strong><small id="bt-active-meta"></small></div>
-            <button id="bt-monitor-add" type="button" class="mini-link-btn" title="📡 加入巡检">📡</button>
-            <button id="bt-open-url" type="button" class="mini-link-btn">Open ↗</button>
+        <p class="muted" data-i18n="secretPermIntro">Default-deny. Once authorized, AI can use <code>browser_secret_copy</code> / <code>browser_secret_read</code> to retrieve API keys without ever storing plaintext in receipts or disk logs.</p>
+        <label class="secret-mode-row">
+          <span data-i18n="secretModeLabel">Policy</span>
+          <select id="agent-secret-mode">
+            <option value="ask" data-i18n="secretModeAsk">Ask every time (Recommended)</option>
+            <option value="allow_trusted" data-i18n="secretModeTrusted">Trusted sites only (No popups)</option>
+            <option value="deny" data-i18n="secretModeDeny">Block all AI key access</option>
+          </select>
+        </label>
+        <label class="secret-check-row">
+          <input id="agent-secret-block-remote" type="checkbox" checked>
+          <span data-i18n="secretBlockRemote">Block remote cloud relay key reads (Local MCP only)</span>
+        </label>
+        <div id="secret-site-box" class="secret-box" hidden>
+          <div class="secret-box-head">
+            <span data-i18n="secretCurrentSite">Current site</span>
+            <code id="secret-site-origin"></code>
           </div>
-          <div id="bt-step-2" class="bt-subbox">
-            <div class="bt-subhead">
-              <span class="bt-sublabel">② Market Analysis (SellerLens MCP)</span>
-              <button id="bt-run-teardown" type="button" class="mini-link-btn">Read Page</button>
-            </div>
-            <button id="bt-run-sellerlens" type="button" class="btn-cta-soft bt-full-btn">🔍 Run SellerLens Market Analysis</button>
-            <div id="bt-sellerlens-result" class="hub-res-box" hidden>
-              <div class="hub-res-top"><span id="bt-sl-verdict" class="hub-badge">—</span><span id="bt-sl-score" class="hub-meta-mono"></span><button id="bt-sl-open" type="button" class="mini-link-btn" hidden>Report ↗</button></div>
-              <div id="bt-sl-headline" class="hub-res-text"></div>
-              <div id="bt-sl-tags" class="bt-pains"></div>
-            </div>
-            <div id="bt-teardown-result" class="bt-td-inline" hidden>
-              <div id="bt-td-facts" class="bt-facts"></div>
-              <div id="bt-td-pains" class="bt-pains"></div>
-              <details class="bt-bullets-drawer"><summary>Feature Bullets</summary><ul id="bt-td-bullets" class="bt-bullets"></ul></details>
-            </div>
+          <label class="secret-check-row">
+            <input id="secret-scope-clipboard" type="checkbox">
+            <span data-i18n="secretScopeClipboard">Always allow copying / reading clipboard keys</span>
+          </label>
+          <label class="secret-check-row">
+            <input id="secret-scope-protected" type="checkbox">
+            <span data-i18n="secretScopeProtected">Always allow reading masked / password fields</span>
+          </label>
+          <div class="secret-btn-row">
+            <button id="secret-allow-temp" type="button" data-i18n="secretAllowTemp">Allow for 10 min</button>
+            <button id="secret-revoke-site" type="button" hidden data-i18n="secretRevokeSite">Revoke this site</button>
           </div>
-          <div id="bt-step-3" class="bt-subbox">
-            <div class="bt-sublabel">③ IP Full Check (SafeSellAI MCP)</div>
-            <div class="ip-dim-checks">
-              <label><input id="ip-dim-text" type="checkbox" checked> TM+TRO</label>
-              <label><input id="ip-dim-design" type="checkbox" checked> Patent</label>
-              <label><input id="ip-dim-copyright" type="checkbox" checked> Copyright</label>
-              <label><input id="ip-dim-vision" type="checkbox" checked> Logo</label>
-            </div>
-            <button id="bt-run-safesell" type="button" class="btn-cta bt-full-btn">🛡️ Run SafeSellAI IP Full Check</button>
-            <div id="bt-safesell-result" class="hub-res-box" hidden>
-              <div class="hub-res-top"><span id="bt-ip-verdict" class="hub-badge">—</span><span id="bt-ip-source" class="hub-meta-mono"></span></div>
-              <div id="bt-ip-dim-pills" class="bt-pains"></div>
-              <div id="bt-ip-hits" class="hub-hit-list"></div>
-              <small id="bt-ip-caveat" class="hub-caveat"></small>
-            </div>
-            <div class="bt-ip-row">
-              <button id="bt-ip-pending" type="button" class="bt-ip-btn">Pending</button>
-              <button id="bt-ip-passed" type="button" class="bt-ip-btn is-pass">✓ Passed</button>
-              <button id="bt-ip-rejected" type="button" class="bt-ip-btn is-reject">✕ Rejected</button>
-            </div>
-            <div id="bt-ip-checks" class="bt-checks-row"></div>
-          </div>
-          <div id="bt-step-cad" class="bt-subbox">
-            <div class="bt-subhead">
-              <span class="bt-sublabel">④ 📐 CAD Model Draft (STEP/STL/DXF)</span>
-              <button id="bt-cad-infer" type="button" class="mini-link-btn">Auto-Infer</button>
-            </div>
-            <div class="cad-select-row">
-              <select id="cad-template">
-                <option value="silicone_mat">Silicone Drip Mat</option>
-                <option value="storage_bin">Storage Bin</option>
-                <option value="organizer_tray">Drawer Organizer</option>
-                <option value="stand_holder">Desktop Stand</option>
-              </select>
-              <select id="cad-material">
-                <option value="food_grade_silicone">Silicone 60A</option>
-                <option value="pp_plastic">Virgin PP</option>
-                <option value="abs_plastic">ABS Plastic</option>
-                <option value="pet_clear">Clear PET</option>
-                <option value="aluminum_6061">6061 Aluminum</option>
-                <option value="acrylic">PMMA Acrylic</option>
-              </select>
-            </div>
-            <div id="cad-dims-grid" class="cad-dims-grid">
-              <label>L mm<input id="cad-length" type="number" min="30" max="1500" step="1"></label>
-              <label>W mm<input id="cad-width" type="number" min="30" max="1200" step="1"></label>
-              <label>H mm<input id="cad-height" type="number" min="6" max="600" step="1"></label>
-              <label>Wall<input id="cad-wall" type="number" min="0.8" max="25" step="0.1"></label>
-              <label>R mm<input id="cad-radius" type="number" min="0" max="60" step="1"></label>
-              <label>Draft°<input id="cad-draft" type="number" min="0" max="15" step="0.5"></label>
-            </div>
-            <div class="cad-engine-row">
-              <select id="cad-engine-select" aria-label="CAD Kernel">
-                <option value="builtin">⚡ Built-in Fast Draft (Zero-Dep)</option>
-                <option value="cadquery">💎 Precision OCCT Kernel (CadQuery)</option>
-              </select>
-              <button id="bt-open-deps" type="button" class="mini-link-btn" title="Manage optional local runtimes">📦 Runtimes</button>
-            </div>
-            <div id="bt-cad-consent" class="dep-consent-box" hidden>
-              <div class="dep-consent-head">
-                <strong id="bt-cad-consent-title">Missing local dependency — install with consent?</strong>
-                <span id="bt-cad-consent-size" class="hub-badge is-warn">~180 MB</span>
-              </div>
-              <p id="bt-cad-consent-desc" class="dep-consent-desc"></p>
-              <div id="bt-cad-consent-path" class="dep-consent-path"></div>
-              <div id="bt-cad-progress-wrap" class="dep-progress-wrap" hidden>
-                <div class="dep-progress-track"><div id="bt-cad-progress-bar" class="dep-progress-bar"></div></div>
-                <div id="bt-cad-progress-msg" class="dep-progress-msg">Preparing…</div>
-              </div>
-              <div class="dep-consent-actions">
-                <button id="bt-cad-consent-approve" type="button" class="btn-cta bt-consent-btn">✓ Approve Install &amp; Run</button>
-                <button id="bt-cad-consent-fallback" type="button" class="mini-link-btn">Use Built-in</button>
-                <button id="bt-cad-consent-cancel" type="button" class="mini-link-btn">Cancel</button>
-              </div>
-            </div>
-            <button id="bt-run-cad" type="button" class="btn-cta-soft bt-full-btn">📐 Generate Model Draft (STEP/STL/DXF)</button>
-            <p id="bt-model-stale" class="status-note"></p>
-            <div id="bt-cad-result" class="hub-res-box" hidden>
-              <div class="cad-preview-toolbar" role="group" aria-label="CAD preview">
-                <button id="cad-view-blueprint" type="button">蓝图</button><button id="cad-view-3d" type="button">3D 预览</button><button id="cad-export-png" type="button">导出 PNG</button><button id="cad-expand" type="button">⛶ 放大预览</button>
-              </div>
-              <div id="cad-3d-wrap" hidden>
-                <canvas id="cad-stl-canvas" tabindex="0" width="640" height="420"></canvas>
-                <div class="cad-view-presets"><button id="cad-front" type="button">前视</button><button id="cad-top" type="button">顶视</button><button id="cad-iso" type="button">等轴</button></div>
-                <small id="cad-view-help"></small>
-              </div>
-              <p id="cad-view-message" class="status-note" role="status"></p><div id="cad-export-result" class="export-outlet"></div>
-              <div class="cad-review-controls">
-                <label for="cad-review-category" id="cad-category-label">专利检索类目</label>
-                <select id="cad-review-category"><option value="kitchen utensil">厨房用品</option><option value="home furniture">家居 / 家具</option><option value="electronic device">电子产品</option><option value="tool hardware">工具 / 五金</option><option value="pet">宠物用品</option></select>
-                <button id="cad-recheck" type="button" class="btn-cta-soft">🛡 改款图复查外观专利</button>
-              </div>
-              <div id="cad-review-consent" class="dep-consent-box" hidden>
-                <p id="cad-review-disclosure"></p>
-                <label id="cad-budget-label" for="cad-review-budget">本次预算上限（S算力）</label>
-                <input id="cad-review-budget" type="number" min="0" step="1">
-                <div class="cad-review-actions"><button id="cad-review-confirm" type="button" class="btn-cta">确认上传并复查</button><button id="cad-review-cancel" type="button">取消</button></div>
-              </div>
-              <div id="cad-review-result" hidden role="status"></div>
-
-              <img id="bt-cad-svg" class="cad-preview-img" alt="Model Draft Blueprint">
-              <div class="hub-res-top"><span id="bt-cad-dfm-badge" class="hub-badge is-ok">PASS</span><span id="bt-cad-kernel-badge" class="hub-badge" hidden>OCCT</span><span id="bt-cad-mass" class="hub-meta-mono"></span></div>
-              <div id="bt-cad-checks" class="cad-check-list"></div>
-              <div class="cad-action-row">
-                <button id="bt-cad-copy-dir" type="button" class="mini-link-btn">复制工程包路径</button><button id="bt-cad-open-dir" type="button" class="mini-link-btn">📂 Open Folder</button>
-                <button id="bt-cad-apply-wt" type="button" class="mini-link-btn">⚖ Apply Weight</button>
-                <button id="bt-cad-copy-rfq" type="button" class="mini-link-btn">📋 Copy RFQ</button>
-              </div>
-              <small class="hub-caveat">⚠️ Model Draft candidate — require factory mold engineer DFM sign-off before paying tooling deposit.</small>
-            </div>
-          </div>
-          <div id="bt-step-4" class="bt-subbox">
-            <div class="bt-sublabel">⑤ 1688 Sourcing (MCP / Skill Handoff)</div>
-            <div class="bt-sourcing-actions">
-              <button id="bt-handoff-1688" type="button" class="btn-cta-soft">🏭 Run 1688 MCP / Handoff</button>
-              <button id="bt-copy-1688-agent" type="button" class="btn-ghost">📋 Copy 1688 Skill Prompt</button>
-            </div>
-            <button id="bt-read-quote" type="button" class="btn-ghost bt-full-btn">读取当前 1688 报价</button>
-            <p id="bt-quote-summary" class="status-note"></p>
-            <label class="mini-label"><span id="bt-fba-label">FBA 费用来源</span><select id="bt-fba-mode"><option value="estimate">参考估算（可覆写）</option><option value="manual">手动实测费率</option></select></label>
-            <p id="bt-fba-estimate" class="status-note"></p>
-            <div id="bt-1688-handoff-note" class="hub-res-text" hidden></div>
-            <details class="bt-bullets-drawer">
-              <summary>Profit Quick Calculator</summary>
-              <div id="bt-profit-grid" class="metrics-grid">
-                <label>Price $<input data-pfield="sale_price_usd" type="number" min="0" step=".01"></label>
-                <label>Cost ¥<input data-pfield="cost_cny" type="number" min="0" step=".1"></label>
-                <label>Weight kg<input data-pfield="weight_kg" type="number" min="0" step=".05"></label>
-                <label>Ship ¥/kg<input data-pfield="shipping_per_kg_cny" type="number" min="0" step="1"></label>
-                <label>FBA $<input data-pfield="fba_fee_usd" type="number" min="0" step=".1"></label>
-                <label>ACOS %<input data-pfield="acos_pct" type="number" min="0" max="100" step="1"></label>
-              </div>
-              <div class="bt-kpi-bar">
-                <div><small>Net Profit</small><strong id="bt-kpi-net">—</strong></div>
-                <div><small>Margin</small><strong id="bt-kpi-margin">—</strong></div>
-                <div><small>BE ACOS</small><strong id="bt-kpi-acos">—</strong></div>
-                <div><small>Verdict</small><span id="bt-kpi-verdict" class="bt-verdict">Pending</span></div>
-              </div>
-            </details>
-          </div>
-          <div id="bt-step-5">
-            <label class="mini-label" for="bt-diff-note">⑤ Differentiation Plan</label>
-            <textarea id="bt-diff-note" rows="2" placeholder="Material upgrade, packaging, bundle accessory…"></textarea>
-            <button id="bt-diff-build" type="button" class="mini-link-btn">生成改款矩阵</button>
-            <details id="bt-diff-editor" class="bt-bullets-drawer"><summary id="bt-diff-summary">差异化改款矩阵 · 可编辑</summary>
-              <div id="bt-diff-rows"></div><div class="diff-actions"><button id="bt-diff-add" type="button">添加条目</button><button id="bt-diff-save" type="button">保存矩阵</button><button id="bt-diff-apply" type="button">应用改款参数到模型草稿</button></div>
-            </details>
-            <p id="bt-m3-message" class="status-note" role="status"></p>
-          </div>
-          <p id="bt-status-msg" class="status-note" role="status"></p><div id="bt-export-result" class="export-outlet"></div>
+          <p id="secret-temp-note" class="muted secret-note" hidden></p>
         </div>
-      </div>
-
-      <div id="discovery-ranked" class="results-card" hidden>
-        <div class="results-bar">
-          <div class="results-export">
-            <button type="button" id="discovery-open-modal" class="mini-pill-btn mini-pill-accent" data-i18n="discoveryOpenModal">Visual Gallery</button>
-            <button type="button" id="discovery-select" class="mini-pill-btn" data-i18n="discoverySelectEligible">Select Eligible</button>
+        <div class="secret-list-wrap">
+          <div class="secret-box-head">
+            <span data-i18n="secretGrantedList">Authorized sites</span>
+            <button id="secret-revoke-all" type="button" class="link-btn" hidden data-i18n="secretRevokeAll">Revoke all</button>
           </div>
-          <div class="results-export">
-            <button type="button" id="discovery-export-csv" class="mini-pill-btn" data-i18n="discoveryExportCsv">CSV</button>
-            <button type="button" id="discovery-export-json" class="mini-pill-btn" data-i18n="discoveryExportJson">JSON</button>
-          </div>
+          <div id="secret-grants-list" class="secret-grants muted" data-i18n="secretGrantsEmpty">No authorized sites yet</div>
         </div>
-        <div id="discovery-items" class="discovery-list"></div>
-        <button id="discovery-confirm" type="button" class="primary" hidden></button>
-      </div>
-
-      <div id="distribution-sop-card" class="sop-card" hidden>
-        <div class="section-head"><h2>⚡ Distribution Risk Guardrails</h2></div>
-        <details class="advanced-drawer" open>
-          <summary>Brand & Restricted Keyword Filters</summary>
-          <div class="advanced-inner">
-            <label class="discovery-risk"><input id="dist-block-brands" type="checkbox" checked> <span>Flag known major trademarked brands</span></label>
-            <label class="discovery-risk"><input id="dist-block-restricted" type="checkbox" checked> <span>Flag restricted/hazmat terms</span></label>
-            <label for="dist-custom-blocklist" class="mini-label">Custom Blocklist (comma separated)</label>
-            <textarea id="dist-custom-blocklist" rows="2" placeholder="e.g. Anker, Stanley, battery"></textarea>
-            <button id="dist-save-blocklist" type="button" class="btn-cta-soft">Save Guardrails</button>
+        <details id="secret-audit-details" class="secret-audit">
+          <summary><span data-i18n="secretAuditSummary">Key access audit log (masked only)</span> <span id="secret-audit-count" class="muted"></span></summary>
+          <div class="secret-audit-bar">
+            <button id="secret-audit-clear" type="button" class="link-btn" data-i18n="secretAuditClear">Clear log</button>
           </div>
+          <div id="secret-audit-list" class="secret-audit-list muted" data-i18n="secretAuditEmpty">No key access attempts yet</div>
         </details>
-      </div>
-    </section>
+      </section>
+    </div>
   </div>
 
   <footer class="studio-footer">
@@ -441,8 +196,19 @@
 <div id="empty"><h2 data-i18n="emptyHeading">Start Browsing</h2><p data-i18n="emptyHint">Enter a URL above or open a new tab.</p></div>
 <div id="error" role="status" hidden></div>
 
-<script src="export-bar.js"></script><script src="i18n-ui.js"></script>
-<script src="discovery-format.js"></script><script src="stl-viewer.js"></script><script src="boutique-focus.js"></script><script src="cad-preview-ui.js"></script><script src="sop-autopilot-ui.js"></script><script src="milestone-3-ui.js"></script>
-<script src="sop-ui.js"></script><script src="product-discovery.js"></script><script src="workspace-shell.js"></script><script src="milestone-4-ui.js"></script><script src="updater-ui.js"></script><script src="monitor-entry.js"></script><script src="app.js"></script>
+<script src="export-bar.js"></script>
+<script src="i18n-ui.js"></script>
+<script src="slot-host.js"></script>
+<script src="workspace-shell.js"></script>
+<script src="milestone-4-ui.js"></script>
+<script src="updater-ui.js"></script>
+<script src="mail-entry.js"></script>
+<script src="command-deck-entry.js"></script>
+<script src="profile-switcher.js"></script>
+<script src="profile-dock.js"></script>
+<script src="stage-controls.js"></script>
+<script src="overview-wall.js"></script>
+<script src="timeline-panel.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

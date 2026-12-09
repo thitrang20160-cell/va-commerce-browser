@@ -49,6 +49,20 @@ export class PluginHost {
     return this.plugins.map(p => p.id);
   }
 
+  unregister(pluginId) {
+    const plugin = this.plugins.find(p => p.id === pluginId);
+    if (!plugin) return false;
+    this.plugins = this.plugins.filter(p => p.id !== pluginId);
+    for (const [name, entry] of this.toolMap) {
+      if (entry.pluginId !== pluginId) continue;
+      this.toolMap.delete(name);
+      this.unscopedTools.delete(name);
+    }
+    for (const command of Object.keys(plugin.ipcHandlers ?? {})) this.ipcMap.delete(command);
+    for (const provider of plugin.discoveryProviders ?? []) this.providerMap.delete(provider.id);
+    return true;
+  }
+
   discoveryProviders(){return [...this.providerMap.values()];}
   getDiscoveryProvider(id){return this.providerMap.get(id)||null;}
   matchDiscoveryProvider(url){return this.discoveryProviders().find(p=>p.matchUrl(url))||null;}

@@ -21,4 +21,5 @@
  $('load-sample').onclick=()=>action(async()=>{await command('onboarding-sample');data.state.sample_loaded=true;});$('remove-sample').onclick=()=>action(async()=>{await command('onboarding-remove-sample');data.state.sample_loaded=false;});
  browserUI.subscribe(s=>{en=s.locale==='en';document.documentElement.dataset.theme=s.theme;render();});
  action(async()=>{data=await command('onboarding-data');en=data.locale==='en';document.documentElement.dataset.theme=data.theme;});
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); void window.browserUI.command('self-window-close'); } });
 })();

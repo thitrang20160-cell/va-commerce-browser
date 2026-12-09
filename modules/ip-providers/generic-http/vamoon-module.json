@@ -1,0 +1,16 @@
+{
+  "schema_version": "vamoon.module.v1",
+  "id": "ip-provider-generic-http",
+  "name": "Generic REST HTTP",
+  "version": "1.0.0",
+  "trust_tier": "official_verified",
+  "kinds": [
+    "network_provider"
+  ],
+  "permissions": {
+    "max_risk_tier": "irreversible"
+  },
+  "network_provider": {
+    "entry": "sandbox://provider.js"
+  }
+}

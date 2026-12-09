@@ -51,3 +51,22 @@ export function resolveDownloadDir({ explicitDir = null, electronDownloads = nul
   const base = electronDownloads || path.join(os.homedir(), 'Downloads');
   return path.join(base, defaultProfileName(mode));
 }
+
+// Strip non-ASCII productName tokens (e.g. "VaMoon AI浏览器 -跨境电商/1.2.1") and "Electron/<ver>" from Electron's default UA
+// so strict CDNs/WAFs (RFC 9110 ASCII header rules) do not reject JS/CSS module requests with HTML error pages.
+export function sanitizeBrowserUserAgent(raw = '') {
+  const str = String(raw || '');
+  const prefix = str.match(/^(Mozilla\/5\.0 \([^)]+\) AppleWebKit\/[\d.]+ \(KHTML, like Gecko\))/)?.[1];
+  const chrome = str.match(/\b(Chrome\/[\d.]+)/)?.[1];
+  const safari = str.match(/\b(Safari\/[\d.]+)/)?.[1] || 'Safari/537.36';
+  if (prefix && chrome && /^[\x20-\x7E]+$/.test(`${prefix} ${chrome} ${safari}`)) {
+    return `${prefix} ${chrome} ${safari}`;
+  }
+  const cleaned = str
+    .replace(/\s+\S*[^\x20-\x7E]\S*(?:\/\S+)?/g, '')
+    .replace(/\s+(?:Electron|vamoon-agent-browser)\/\S+/gi, '')
+    .replace(/[^\x20-\x7E]+/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": "vamoon.module.v1",
+  "id": "mod-mailbox",
+  "name": "通用邮箱",
+  "name_en": "Mailbox",
+  "version": "1.0.0",
+  "trust_tier": "official_verified",
+  "kinds": [
+    "ui_slot"
+  ],
+  "permissions": {
+    "records_read": [
+      "core.message.v1"
+    ],
+    "records_write": [
+      "core.message.v1"
+    ],
+    "max_risk_tier": "commit"
+  },
+  "ui_slots": [
+    {
+      "anchor": "rail_panel",
+      "id": "mailbox",
+      "entry": "sandbox://panel.html",
+      "label": "邮箱",
+      "label_en": "Mailbox"
+    }
+  ]
+}

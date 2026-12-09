@@ -1,0 +1,72 @@
+{
+  "schema_version": "vamoon.module.v1",
+  "id": "research-notes",
+  "name": "调研笔记",
+  "name_en": "Research Notes",
+  "version": "1.0.0",
+  "trust_tier": "community_local",
+  "kinds": [
+    "ui_slot",
+    "schema_pack",
+    "workflow_pack"
+  ],
+  "permissions": {
+    "profile_scope": "explicit",
+    "records_read": [
+      "core.page_extract.v1",
+      "research.note.v1"
+    ],
+    "records_write": [
+      "research.note.v1"
+    ],
+    "max_risk_tier": "draft"
+  },
+  "ui_slots": [
+    {
+      "anchor": "workspace_widget",
+      "id": "notes-widget",
+      "entry": "sandbox://panel.html",
+      "label": "调研笔记",
+      "label_en": "Research Notes"
+    }
+  ],
+  "schema_pack": {
+    "schemas": [
+      {
+        "type": "research.note.v1",
+        "schema": {
+          "type": "object",
+          "required": [
+            "title",
+            "summary"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "workflow_pack": {
+    "workflows": [
+      {
+        "id": "research.capture-digest",
+        "entry": "sandbox://workflow.js"
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { z } from 'zod';
+import { readToolRegistry } from './tool-registry.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createMcp } from './tools.js';
 import packageInfo from '../package.json' with { type: 'json' };
@@ -23,7 +23,7 @@ button:disabled{background:#18222d;border-color:rgba(255,255,255,.08);color:#5d7
 .foot{display:flex;align-items:center;justify-content:space-between;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
 a{color:#2dd4bf;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}
 </style>
-<main><small class="eyebrow">VA 电商AI浏览器 · 本地验证页</small><h1>从这里开始连接 Agent</h1>
+<main><small class="eyebrow">VaMoon AI浏览器 -跨境电商 · 本地验证页</small><h1>从这里开始连接 Agent</h1>
 <p class="lead">这是本机示例表单。Agent 可以读取、填写、点击，并核对生成的回执。</p>
 <form id="form"><label for="name">项目名称</label><input id="name" name="name" placeholder="填写一个测试项目">
 <label for="kind">任务类型</label><select id="kind"><option value="research">资料整理</option><option value="listing">商品信息</option></select>
@@ -55,21 +55,58 @@ async function jsonBody(req) {
   return JSON.parse(Buffer.concat(pieces).toString('utf8'));
 }
 
-export async function startService(engine, token, port = 18773) {
-  const activeDefinitions = engine.toolDefinitions();
-  const schemas = new Map(activeDefinitions.map(([name, , schema]) => [name, z.object(schema).strict()]));
+const PAIR_ALLOWED_ORIGINS = new Set(['https://zeyuan-xinyi.com']);
+
+export async function startService(engine, token, port = 18773, options = {}) {
+  const getCloudRelay = typeof options.getCloudRelay === 'function' ? options.getCloudRelay : null;
   const server = http.createServer(async (req, res) => {
-    const send = (status, value) => {
-      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    const send = (status, value, extra = {}) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
       res.end(JSON.stringify(value));
     };
     try {
       const host = req.headers.host || '';
-      if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host) || req.headers.origin) return send(403, { error: 'INVALID_ORIGIN' });
+      if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return send(403, { error: 'INVALID_ORIGIN' });
+
+      // Strictly origin-pinned zero-privilege 1-click pairing endpoints for https://zeyuan-xinyi.com OAuth page only.
+      if (req.url === '/vamoon-pair/ping' || req.url === '/vamoon-pair/claim') {
+        const reqOrigin = String(req.headers.origin || '');
+        if (!PAIR_ALLOWED_ORIGINS.has(reqOrigin)) return send(403, { error: 'INVALID_ORIGIN' });
+        const pairCors = {
+          'Access-Control-Allow-Origin': reqOrigin,
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Allow-Private-Network': 'true',
+          Vary: 'Origin',
+        };
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, pairCors);
+          return res.end();
+        }
+        if (req.url === '/vamoon-pair/ping' && req.method === 'GET') {
+          return send(200, { app: 'vamoon-browser', pair_ready: Boolean(getCloudRelay?.()) }, pairCors);
+        }
+        if (req.url === '/vamoon-pair/claim' && req.method === 'POST') {
+          const relayInst = getCloudRelay?.();
+          if (!relayInst) return send(503, { error: 'RELAY_NOT_READY', message: '云中继尚未就绪' }, pairCors);
+          const body = await jsonBody(req);
+          const session = String(body?.session || '').trim();
+          if (!/^vmps_[A-Za-z0-9_-]{12,128}$/.test(session)) {
+            return send(400, { error: 'INVALID_SESSION', message: '配对会话参数无效' }, pairCors);
+          }
+          const result = await relayInst.claimSession(session, reqOrigin);
+          return send(200, { ok: true, paired: true, device_id: result.device_id }, pairCors);
+        }
+        return send(405, { error: 'METHOD_NOT_ALLOWED' }, pairCors);
+      }
+
+      if (req.headers.origin) return send(403, { error: 'INVALID_ORIGIN' });
       if (req.url === '/health' && req.method === 'GET') {
         return send(200, {
           app: 'vamoon-browser',
           version: packageInfo.version,
+          mailbox: true,
+          mailbox_ready: Boolean(engine.mailManager),
           mode: engine.mode,
           plugins: engine.plugins.ids(),
           ...engine.plugins.healthFlags(),
@@ -88,15 +125,20 @@ export async function startService(engine, token, port = 18773) {
       if (req.url === '/mcp') {
         if (req.method !== 'POST') return send(405, { error: 'POST_REQUIRED' });
         const body = await jsonBody(req);
+        const { definitions, schemas } = readToolRegistry(engine);
+        if (body.method === 'tools/call' && !schemas.has(body.params?.name)) {
+          return send(200, { jsonrpc: '2.0', id: body.id ?? null,
+            error: { code: -32602, message: 'UNKNOWN_TOOL: ' + body.params?.name } });
+        }
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-        const mcp = createMcp(client, (name, args, who) => engine.execute(name, args, who), activeDefinitions);
+        const mcp = createMcp(client, (name, args, who) => engine.execute(name, args, who), definitions);
         res.on('close', () => { transport.close().catch(() => {}); mcp.close().catch(() => {}); });
         await mcp.connect(transport);
         return await transport.handleRequest(req, res, body);
       }
       if (req.url === '/rpc' && req.method === 'POST') {
         const body = await jsonBody(req);
-        const schema = schemas.get(body.tool);
+        const schema = readToolRegistry(engine).schemas.get(body.tool);
         if (!schema) return send(400, { error: 'UNKNOWN_TOOL' });
         const args = schema.parse(body.args || {});
         return send(200, { result: await engine.execute(body.tool, args, client) });

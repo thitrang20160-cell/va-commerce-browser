@@ -18,9 +18,9 @@ const clientName = flag('--client') || 'generic-agent';
 const profile = resolveDataDir({ explicitDir: flag('--data-dir'), mode });
 const runtimePath = path.join(profile, 'runtime.json');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-let launched = false;
 
 async function connection() {
+  let launched = false;
   for (let attempt = 0; attempt < 80; attempt++) {
     try {
       const data = JSON.parse(fs.readFileSync(runtimePath, 'utf8'));
@@ -50,6 +50,9 @@ async function connection() {
 const server = createMcp(clientName, async (tool, args) => {
   const runtime = await connection();
   const h = runtime.health || {};
+  if (tool.startsWith('browser_mail_') && h.mailbox !== true) {
+    throw Object.assign(new Error('Restart VaMoon to load the mailbox module, then reconnect the MCP client.'), { code: 'BROWSER_UPDATE_REQUIRED' });
+  }
   if (tool === 'browser_product_discover' && h.product_discovery !== true) {
     throw Object.assign(new Error(`Restart ${packageInfo.productName} to load product discovery.`), { code: 'BROWSER_UPDATE_REQUIRED' });
   }

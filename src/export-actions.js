@@ -12,19 +12,47 @@ function absoluteFile(value) {
   if(process.platform==='win32'&&(!/^[A-Za-z]:[\\/]/.test(value)||value.slice(2).includes(':')))throw fault('EXPORT_PATH_DENIED');
   return path.resolve(value);
 }
+function hasNoSymlinkBelow(root, target) {
+  let current = target;
+  for (;;) {
+    if (fs.lstatSync(current).isSymbolicLink()) return false;
+    if (path.relative(root, current) === '') return true;
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+function canonicalAncestorAliasRoot(file, rel) {
+  const norm = p => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const suffix = path.sep + rel;
+  if (!norm(file).endsWith(norm(suffix))) return null;
+  const aliasRoot = file.slice(0, file.length - suffix.length);
+  return aliasRoot && path.isAbsolute(aliasRoot) ? path.resolve(aliasRoot) : null;
+}
 export function resolveManagedExport(targetPath,{roots=[],allowOpen=false}={}) {
   const file=absoluteFile(targetPath);
   try {
     let accepted=null;
     for(const candidate of roots) {
       if(typeof candidate!=='string'||!path.isAbsolute(candidate))continue;
-      const root=path.resolve(candidate);if(!inside(root,file)||!fs.existsSync(root))continue;
-      // Check every component below the explicitly trusted root, including the root.
-      let current=file,linked=false;
-      for(;;){if(fs.lstatSync(current).isSymbolicLink()){linked=true;break;}if(path.relative(root,current)==='')break;const parent=path.dirname(current);if(parent===current)throw fault('EXPORT_PATH_DENIED');current=parent;}
-      if(linked)continue;
-      const real=fs.realpathSync(file),base=fs.realpathSync(root);
+      const root=path.resolve(candidate);if(!fs.existsSync(root))continue;
+      const base=fs.realpathSync(root);
+      if(inside(root,file)){
+        // Check every component below the explicitly trusted root, including the root.
+        if(!hasNoSymlinkBelow(root,file))continue;
+        const real=fs.realpathSync(file);
+        if(!inside(base,real)||!fs.statSync(real).isFile())continue;
+        accepted=real;break;
+      }
+      if(!fs.existsSync(file))continue;
+      // Allow OS-level parent mount/junction aliases above the managed root (e.g. C:\Users\X\Downloads -> H:\...\Downloads)
+      // only when zero symlinks exist at or below either the canonical root or its alias root.
+      const real=fs.realpathSync(file);
       if(!inside(base,real)||!fs.statSync(real).isFile())continue;
+      const rel=path.relative(base,real);
+      const aliasRoot=canonicalAncestorAliasRoot(file,rel);
+      if(!aliasRoot||!hasNoSymlinkBelow(base,real)||!hasNoSymlinkBelow(aliasRoot,file))continue;
+      if(path.relative(base,fs.realpathSync(aliasRoot))!=='')continue;
       accepted=real;break;
     }
     if(!accepted)throw fault('EXPORT_PATH_DENIED');

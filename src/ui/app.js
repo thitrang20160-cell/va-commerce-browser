@@ -21,6 +21,7 @@ const command = async (name, args = {}) => {
 
 function switchStudio(mode, reveal = true) {
   const panes = {
+    timeline: { pane: $('timeline-pane'), tab: $('timeline-toggle') },
     workspace: { pane: $('workspace-pane'), tab: $('workspace-toggle') },
     discovery: { pane: $('product-discovery'), tab: $('discovery-toggle') },
     batch: { pane: $('sellerstar-batch'), tab: $('batch-toggle') },
@@ -86,6 +87,7 @@ function hasPanel(state, name) {
 }
 
 function updateTabTasks(tabs) {
+  if (current?.profile_filter === 'active') tabs = tabs.filter(tab => tab.profile_id === current.active_profile_id);
   const list = $('tab-tasks');
   const query = ($('tab-search')?.value || '').toLocaleLowerCase().trim();
   const key = JSON.stringify([tabs.map(tab => [tab.id, tab.title, tab.url, tab.active, tab.owner, tab.loading, tab.collecting, tab.watching]), appliedLocale, query]);
@@ -119,7 +121,8 @@ function updateTabTasks(tabs) {
 window.filterBrowserTabs = () => { if (current) updateTabTasks(current.tabs); };
 
 function updateTopTabs(state) {
-  const key = JSON.stringify([state.tabs.map(tab => [tab.id, tab.title, tab.url, tab.owner, tab.collecting, tab.watching, tab.loading]), state.active, appliedLocale]);
+  state = { ...state, tabs: state.profile_filter === 'active' ? state.tabs.filter(tab => tab.profile_id === state.active_profile_id) : state.tabs };
+  const key = JSON.stringify([state.tabs.map(tab => [tab.id, tab.title, tab.url, tab.owner, tab.collecting, tab.watching, tab.loading, tab.profile_color, tab.profile_name]), state.active, appliedLocale]);
   if (key === topTabKey) return;
   topTabKey = key;
   const container = $('tabs'), nodes = new Map([...container.children].map(el => [el.dataset.tabId, el]));
@@ -130,6 +133,7 @@ function updateTopTabs(state) {
     if (!item) {
       item = document.createElement('div'); item.dataset.tabId = tab.id; item.setAttribute('role', 'tab');
       const dot = document.createElement('span'); dot.className = 'tab-dot';
+      const profileDot = document.createElement('span'); profileDot.className = 'profile-tab-dot';
       const title = document.createElement('span'); title.className = 'tab-title';
       const close = document.createElement('button'); close.type = 'button'; close.textContent = '×';
       close.onclick = event => { event.stopPropagation(); command('close', { tab_id: tab.id }); };
@@ -142,11 +146,13 @@ function updateTopTabs(state) {
           const next = items[(i + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length]; next?.click(); next?.focus();
         }
       };
-      item.append(dot, title, close);
+      item.append(profileDot, dot, title, close);
     }
     const on = tab.id === state.active;
     item.className = 'tab' + (on ? ' active' : ''); item.tabIndex = on ? 0 : -1;
     item.setAttribute('aria-selected', String(on)); item.setAttribute('aria-label', tab.title);
+    item.querySelector('.profile-tab-dot').style.backgroundColor = tab.profile_color || '#4f8ef7';
+    item.querySelector('.profile-tab-dot').title = tab.profile_name || '';
     item.querySelector('.tab-dot').hidden = !(tab.owner || tab.collecting || tab.watching?.length);
     const title = item.querySelector('.tab-title'); title.textContent = tab.title; title.title = tab.url;
     const close = item.querySelector('button'); close.title = t('closeTabTitle'); close.setAttribute('aria-label', t('closeTabTitle') + ': ' + tab.title);
@@ -154,13 +160,19 @@ function updateTopTabs(state) {
   });
   if (state.active !== renderedActiveTab) {
     renderedActiveTab = state.active;
-    container.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    requestAnimationFrame(() => {
+      container.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      window.workspaceShell?.syncTabStrip?.();
+    });
+  } else {
+    requestAnimationFrame(() => window.workspaceShell?.syncTabStrip?.());
   }
 }
 
 function update(state) {
   if (!state?.tabs) return;
   current = state;
+  window.profileSwitcher?.update(state);
   const nextLocale = state.locale || 'zh-CN';
   const nextMode = state.mode || 'internal';
   const nextTheme = state.theme === 'light' ? 'light' : 'dark';
@@ -193,20 +205,25 @@ function update(state) {
   const chip = $('state-chip');
   if (chip) {
     chip.className = 'state-chip' + (state.paused ? ' is-paused' : active?.owner ? ' is-agent' : '');
-    chip.textContent = state.paused ? t('statePaused') : active?.owner ? t('stateAgent') : t('stateReady');
+    chip.textContent = state.paused ? t('statePaused') : active?.owner ? t('stateAgent') : state.agent_control_automatic ? t('stateAuto') : t('stateReady');
   }
   $('ownership').textContent = state.paused
-    ? t('ownershipPaused')
-    : active?.owner ? t('ownershipActive', active.owner) : t('ownershipIdle');
+    ? (state.pause_reason === 'uncertain_outcome'
+      ? t('ownershipAutoPaused', state.pause_detail?.tool, state.pause_detail?.request_id)
+      : t('ownershipPaused'))
+    : active?.owner ? t('ownershipActive', active.owner) : state.agent_control_automatic ? t('ownershipAuto') : t('ownershipIdle');
   $('takeover').hidden = state.paused;
   $('resume').hidden = !state.paused;
+  $('agent-control-auto').checked = Boolean(state.agent_control_automatic);
 
   const clipboard = $('clipboard-write');
-  clipboard.hidden = !active?.clipboard_write_available || active.clipboard_write_remembered;
+  const clipboardDefault = $('clipboard-default');
+  clipboardDefault.checked = Boolean(state.clipboard_default_allowed);
+  clipboard.hidden = clipboardDefault.checked || !active?.clipboard_write_available || active.clipboard_write_remembered;
   clipboard.textContent = active?.clipboard_write_allowed ? t('clipboardRevokeOnce') : t('clipboardAllowOnce');
   clipboard.setAttribute('aria-pressed', String(Boolean(active?.clipboard_write_allowed)));
   const siteClipboard = $('clipboard-site');
-  siteClipboard.hidden = !active?.clipboard_write_available;
+  siteClipboard.hidden = clipboardDefault.checked || !active?.clipboard_write_available;
   siteClipboard.textContent = active?.clipboard_write_remembered ? t('clipboardRevokeSite') : t('clipboardAllowSite');
   siteClipboard.setAttribute('aria-pressed', String(Boolean(active?.clipboard_write_remembered)));
   siteClipboard.title = siteClipboard.hidden ? '' : new URL(active.url).origin;
@@ -215,8 +232,9 @@ function update(state) {
   $('permission-origin').textContent = active?.site_permission_origin ?? '';
   for (const input of permissionInputs) input.checked = Boolean(active?.site_permissions?.[input.name]);
   if ($('site-controls-card')) {
-    $('site-controls-card').hidden = clipboard.hidden && siteClipboard.hidden && $('site-permissions').hidden;
+    $('site-controls-card').hidden = false;
   }
+  renderAgentSecretPermissions(state, active);
 
   for (const updater of extensionUpdaters) updater(state, active);
   updateSop(state);
@@ -224,7 +242,7 @@ function update(state) {
   switchStudio(activeStudio, false);
 
   $('status').textContent = t('statusLocal', state.version);
-  $('empty').hidden = state.tabs.length > 0;
+  $('empty').hidden = state.tabs.some(tab => !state.stage?.detached_ids.includes(tab.id) && (state.profile_filter !== 'active' || tab.profile_id === state.active_profile_id)) || state.stage?.slot_ids.some(id => state.surfaces.some(row => row.id === id && row.type !== 'web'));
   updateTabTasks(state.tabs);
 
   const badge = $('mcp-badge');
@@ -269,6 +287,8 @@ for (const name of ['back', 'forward', 'reload']) $(name).onclick = () => comman
 $('takeover').onclick = () => command('pause');
 $('resume').onclick = () => command('resume');
 $('clipboard-write').onclick = () => command('toggle-clipboard', { tab_id: current.active });
+$('clipboard-default').onchange = event => command('set-clipboard-default', { allowed: event.target.checked });
+$('agent-control-auto').onchange = event => command('set-agent-control', { automatic: event.target.checked });
 $('clipboard-site').onclick = () => command('toggle-site-clipboard', { tab_id: current.active });
 
 const openMcp = () => command('mcp-connector-open');
@@ -297,6 +317,170 @@ for (const input of permissionInputs) input.onchange = async () => {
   });
   update(state ?? current);
 };
+function renderAgentSecretPermissions(state, active) {
+  const card = $('agent-secret-card');
+  const perms = state?.agent_permissions;
+  if (!card || !perms) return;
+  const mode = perms.mode || 'ask';
+  const modeEl = $('agent-secret-mode');
+  if (modeEl && modeEl.value !== mode) modeEl.value = mode;
+  const blockRemoteEl = $('agent-secret-block-remote');
+  if (blockRemoteEl) blockRemoteEl.checked = perms.block_remote !== false;
+  const badge = $('secret-perm-badge');
+  if (badge) {
+    badge.className = 'secret-badge' + (mode === 'deny' ? ' is-deny' : mode === 'allow_trusted' ? ' is-trusted' : '');
+    badge.textContent = mode === 'deny' ? t('secretBadgeDeny') : mode === 'allow_trusted' ? t('secretBadgeTrusted') : t('secretBadgeAsk');
+  }
+
+  const origin = active?.site_permission_origin || null;
+  const activeSecret = active?.agent_secret_permissions || null;
+  const siteBox = $('secret-site-box');
+  if (siteBox) {
+    siteBox.hidden = !origin;
+    if (origin) {
+      $('secret-site-origin').textContent = origin;
+      $('secret-scope-clipboard').checked = Boolean(activeSecret?.clipboard_read);
+      $('secret-scope-protected').checked = Boolean(activeSecret?.protected_field_read);
+      const tempExp = activeSecret?.temp_expires_at ? Date.parse(activeSecret.temp_expires_at) : 0;
+      const tempLeft = tempExp > Date.now() ? Math.max(1, Math.ceil((tempExp - Date.now()) / 60000)) : 0;
+      const tempNote = $('secret-temp-note');
+      if (tempNote) {
+        tempNote.hidden = tempLeft === 0;
+        if (tempLeft > 0) tempNote.textContent = t('secretTempActive', tempLeft);
+      }
+      const hasAny = Boolean(activeSecret?.clipboard_read || activeSecret?.protected_field_read || tempLeft > 0);
+      const revokeSiteBtn = $('secret-revoke-site');
+      if (revokeSiteBtn) revokeSiteBtn.hidden = !hasAny;
+    }
+  }
+
+  const listEl = $('secret-grants-list');
+  const revokeAllBtn = $('secret-revoke-all');
+  if (listEl) {
+    const merged = new Map();
+    for (const s of perms.sites || []) {
+      merged.set(s.origin, { origin: s.origin, permanent: new Set(s.scopes || []), tempMins: 0, tempScopes: new Set() });
+    }
+    for (const tg of perms.temp_grants || []) {
+      const row = merged.get(tg.origin) || { origin: tg.origin, permanent: new Set(), tempMins: 0, tempScopes: new Set() };
+      for (const sc of tg.scopes || []) row.tempScopes.add(sc);
+      row.tempMins = Math.max(row.tempMins, Math.max(1, Math.ceil((tg.remaining_seconds || 0) / 60)));
+      merged.set(tg.origin, row);
+    }
+    const rows = [...merged.values()].sort((a, b) => a.origin.localeCompare(b.origin));
+    if (revokeAllBtn) revokeAllBtn.hidden = rows.length === 0;
+    listEl.replaceChildren();
+    if (!rows.length) {
+      listEl.textContent = t('secretGrantsEmpty');
+    } else {
+      for (const item of rows) {
+        const row = document.createElement('div');
+        row.className = 'secret-grant-row';
+        const meta = document.createElement('div');
+        meta.className = 'secret-grant-meta';
+        const origEl = document.createElement('div');
+        origEl.className = 'secret-grant-origin';
+        origEl.textContent = item.origin === 'clipboard://local' ? t('secretClipboardOrigin') : item.origin;
+        const tags = document.createElement('div');
+        tags.className = 'secret-tags';
+        if (item.permanent.has('clipboard_read') || item.tempScopes.has('clipboard_read')) {
+          const tag = document.createElement('span');
+          tag.className = 'secret-tag';
+          tag.textContent = t('secretTagClip');
+          tags.append(tag);
+        }
+        if (item.permanent.has('protected_field_read') || item.tempScopes.has('protected_field_read')) {
+          const tag = document.createElement('span');
+          tag.className = 'secret-tag';
+          tag.textContent = t('secretTagField');
+          tags.append(tag);
+        }
+        if (item.tempMins > 0) {
+          const tag = document.createElement('span');
+          tag.className = 'secret-tag is-temp';
+          tag.textContent = t('secretTagTemp', item.tempMins);
+          tags.append(tag);
+        }
+        meta.append(origEl, tags);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'secret-revoke-one';
+        btn.textContent = t('secretRevokeBtn');
+        btn.onclick = () => command('revoke-agent-secret-origin', { origin: item.origin }).then(s => s && update(s));
+        row.append(meta, btn);
+        listEl.append(row);
+      }
+    }
+  }
+
+  const audit = perms.audit || [];
+  const countEl = $('secret-audit-count');
+  if (countEl) countEl.textContent = audit.length ? `(${audit.length})` : '';
+  const clearBtn = $('secret-audit-clear');
+  if (clearBtn) clearBtn.hidden = audit.length === 0;
+  const auditEl = $('secret-audit-list');
+  if (auditEl) {
+    auditEl.replaceChildren();
+    if (!audit.length) {
+      auditEl.textContent = t('secretAuditEmpty');
+    } else {
+      for (const entry of audit) {
+        const row = document.createElement('div');
+        row.className = 'secret-audit-row';
+        const top = document.createElement('div');
+        top.className = 'secret-audit-top';
+        const left = document.createElement('span');
+        left.textContent = entry.client + (entry.remote ? ` [${t('secretRemoteLabel')}]` : '');
+        const right = document.createElement('span');
+        const ok = String(entry.decision || '').startsWith('allowed');
+        right.className = ok ? 'is-allow' : 'is-deny';
+        right.textContent = (ok ? t('secretDecisionAllowed') : t('secretDecisionDenied')) + ` · ${String(entry.at || '').slice(11, 19)}`;
+        top.append(left, right);
+        const sub = document.createElement('div');
+        sub.className = 'secret-audit-sub';
+        const dispOrig = entry.origin === 'clipboard://local' ? t('secretClipboardOrigin') : entry.origin;
+        const previewPart = entry.preview ? ` · ${entry.preview} (${entry.length ?? 0})` : '';
+        sub.textContent = `${entry.action} · ${dispOrig}${previewPart}`;
+        row.append(top, sub);
+        auditEl.append(row);
+      }
+    }
+  }
+}
+
+$('agent-secret-mode')?.addEventListener('change', event => {
+  command('set-agent-secret-mode', { mode: event.target.value }).then(s => s && update(s));
+});
+$('agent-secret-block-remote')?.addEventListener('change', event => {
+  command('set-agent-secret-block-remote', { blocked: event.target.checked }).then(s => s && update(s));
+});
+$('secret-scope-clipboard')?.addEventListener('change', event => {
+  const active = current?.tabs?.find(tab => tab.id === current.active);
+  if (!active?.site_permission_origin) return;
+  command('set-agent-secret-site-scope', { origin: active.site_permission_origin, scope: 'clipboard_read', allowed: event.target.checked }).then(s => s && update(s));
+});
+$('secret-scope-protected')?.addEventListener('change', event => {
+  const active = current?.tabs?.find(tab => tab.id === current.active);
+  if (!active?.site_permission_origin) return;
+  command('set-agent-secret-site-scope', { origin: active.site_permission_origin, scope: 'protected_field_read', allowed: event.target.checked }).then(s => s && update(s));
+});
+$('secret-allow-temp')?.addEventListener('click', () => {
+  const active = current?.tabs?.find(tab => tab.id === current.active);
+  if (!active?.site_permission_origin) return;
+  command('grant-agent-secret-temp', { origin: active.site_permission_origin, scopes: ['clipboard_read', 'protected_field_read'] }).then(s => s && update(s));
+});
+$('secret-revoke-site')?.addEventListener('click', () => {
+  const active = current?.tabs?.find(tab => tab.id === current.active);
+  if (!active?.site_permission_origin) return;
+  command('revoke-agent-secret-origin', { origin: active.site_permission_origin }).then(s => s && update(s));
+});
+$('secret-revoke-all')?.addEventListener('click', () => {
+  command('revoke-agent-secret-all', {}).then(s => s && update(s));
+});
+$('secret-audit-clear')?.addEventListener('click', () => {
+  command('clear-agent-secret-audit', {}).then(s => s && update(s));
+});
+
 $('zoom-in').onclick = () => command('zoom', { zoom: (current.tabs.find(t => t.id === current.active)?.zoom || 1) + 0.1 });
 $('zoom-out').onclick = () => command('zoom', { zoom: (current.tabs.find(t => t.id === current.active)?.zoom || 1) - 0.1 });
 command('state').then(update);
