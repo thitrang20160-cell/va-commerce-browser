@@ -43,11 +43,13 @@ All origins reuse boutique shortlists, CAD drafts, 1688 prompts and offline repo
 
 Run `npm test` and `npm run test:milestone1` for local contract/desktop checks. Desktop checks use a separate temporary profile and disable GPU. Test scans use a local MCP fixture; they do not certify live provider availability or spend account credits.
 
-## Pure-Code Product Launch Film (`v0.6.0`)
+## Official Brand Launch Film (`v1.2.1` · 66s · 1080p)
 
-![VA Commerce Browser v0.6.0 Launch Preview — Shared MCP Browser, Zero-Disruption Background Execution, -93.5% Tokens, Local Video Reading, Idempotent Ledger, Plugin Architecture](docs/va-commerce-browser-promo.gif)
+[![VaMoon AI Browser v1.2.1 Official Launch Film — Core Base -> Branch 01 Cross-Border Commerce -> Return to Core & Future Ecosystem](docs/va-commerce-browser-promo.gif)](https://zeyuan-xinyi.com/#launch-film)
 
-*28-second pure-code launch preview (HTML + CSS + GSAP + procedural synth audio) highlighting the six pillars of `v0.6.0`.*
+**[▶ Watch Full 66s 1080p Launch Film with Audio](https://zeyuan-xinyi.com/#launch-film)** · **[Direct 1080p MP4](https://zeyuan-xinyi.com/assets/video/vamoon-ai-browser-v1.2.1-launch.mp4)** · **[Windows Installer (`v1.2.1`)](https://zeyuan-xinyi.com/downloads/VaMoon-AI-Browser-Setup-1.2.1.exe)**
+
+*66-second official launch film (`1920×1080`, `30 fps`, stereo soundtrack): Act I introduces the general-purpose visible multi-agent AI browser core (`49` MCP tools, `-93.5%` compact snapshots, zero-focus-steal background execution, SHA-256 idempotent ledger, isolated profiles & dual-mode cloud network); Act II zooms into `Branch 01 · Cross-Border Commerce` (`packs/commerce`: 9-site discovery, 1688 sourcing, daily ASIN monitor, Boutique/Dropship SOP with 4 safety gates, offline 3D `.STL` & design-patent recheck, `Command Deck` multi-store API triage with `Dry-Run Diff`); Act III pulls back to `VaMoon Core` to reveal extensible future industry packs via `ModuleHost`.*
 
 ## 30-Second Uncut Live Window Recording
 
